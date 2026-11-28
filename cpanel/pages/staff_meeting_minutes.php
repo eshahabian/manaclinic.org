@@ -11,14 +11,55 @@ if (!isset($renderMeetingMinutes)) {
 }
 header('Cache-Control: no-store');
 $fields = meeting_minutes_fields();
-$canWrite = $method === 'POST' || meeting_minutes_can_write($pdo, $user);
+$canWrite = meeting_minutes_can_write($pdo, $user);
+$editId = '';
+$entryUrl = $route;
 $values = [];
 $error = '';
 
 try {
     meeting_minutes_schema($pdo);
+    $requestedId = $method === 'POST' ? ($_POST['entry_id'] ?? '') : ($canWrite ? ($_GET['edit'] ?? '') : '');
     if ($method === 'POST') {
         csrf_verify();
+        if (!$canWrite) {
+            http_response_code(403);
+            return;
+        }
+    }
+    if ($requestedId !== '') {
+        if (!is_string($requestedId) || !preg_match('/\A[a-f0-9]{24}\z/', $requestedId)) {
+            http_response_code(400);
+            $renderMeetingMinutes('صورت جلسه', '<p>شناسهٔ صورت جلسه معتبر نیست.</p>');
+            return;
+        }
+        $statement = $pdo->prepare('SELECT * FROM staff_meeting_minutes WHERE id = ?');
+        $statement->execute([$requestedId]);
+        $existing = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!$existing) {
+            flash_set('error', 'صورت جلسه پیدا نشد.');
+            redirect($route);
+        }
+        $editId = $requestedId;
+        $entryUrl = $route . '?week=' . $existing['week_start'];
+        if ($method === 'GET') {
+            $values = $existing;
+            [$year, $month, $day] = array_map('intval', explode('-', $existing['meeting_date']));
+            $values['meeting_date'] = to_fa_digits(sprintf('%04d/%02d/%02d', ...gregorian_to_jalali($year, $month, $day)));
+            $values['meeting_time'] = substr($existing['meeting_time'], 0, 5);
+        }
+    }
+    if ($method === 'POST') {
+        if (($_POST['action'] ?? '') === 'delete') {
+            if ($editId === '') {
+                http_response_code(400);
+                return;
+            }
+            $statement = $pdo->prepare('DELETE FROM staff_meeting_minutes WHERE id = ?');
+            $statement->execute([$editId]);
+            flash_set('success', 'صورت جلسه حذف شد.');
+            redirect($entryUrl);
+        }
         foreach (['meeting_date', 'meeting_time', ...array_keys($fields)] as $key) {
             $values[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
         }
@@ -38,15 +79,24 @@ try {
 
         if ($error === '') {
             $week = meeting_minutes_week_start($date)->format('Y-m-d');
-            $statement = $pdo->prepare('INSERT INTO staff_meeting_minutes
-                (id, author_id, meeting_date, meeting_time, week_start, subject, discussion, decisions, follow_up, attendees, absentees)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-            $statement->execute([
-                bin2hex(random_bytes(12)), $userId, $date, $time, $week,
+            $parameters = [
+                $date, $time, $week,
                 $values['subject'], $values['discussion'], $values['decisions'],
                 $values['follow_up'], $values['attendees'], $values['absentees'],
-            ]);
-            flash_set('success', 'صورت جلسه ثبت شد.');
+            ];
+            if ($editId !== '') {
+                $statement = $pdo->prepare('UPDATE staff_meeting_minutes
+                    SET meeting_date = ?, meeting_time = ?, week_start = ?, subject = ?, discussion = ?,
+                        decisions = ?, follow_up = ?, attendees = ?, absentees = ? WHERE id = ?');
+                $statement->execute([...$parameters, $editId]);
+                flash_set('success', 'ویرایش صورت جلسه ذخیره شد.');
+            } else {
+                $statement = $pdo->prepare('INSERT INTO staff_meeting_minutes
+                    (meeting_date, meeting_time, week_start, subject, discussion, decisions, follow_up, attendees, absentees, id, author_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                $statement->execute([...$parameters, bin2hex(random_bytes(12)), $userId]);
+                flash_set('success', 'صورت جلسه ثبت شد.');
+            }
             redirect($route . '?week=' . $week);
         }
         http_response_code(422);
@@ -54,13 +104,13 @@ try {
 
     $weeks = $pdo->query('SELECT DISTINCT week_start FROM staff_meeting_minutes ORDER BY week_start DESC')
         ->fetchAll(PDO::FETCH_COLUMN);
-    $week = $_GET['week'] ?? null;
+    $week = $existing['week_start'] ?? ($_GET['week'] ?? null);
     if (!in_array($week, $weeks, true)) {
         $week = $weeks[0] ?? null;
     }
     $minutes = [];
     if ($week !== null) {
-        $statement = $pdo->prepare('SELECT meeting_date, meeting_time, subject, discussion, decisions, follow_up, attendees, absentees
+        $statement = $pdo->prepare('SELECT id, meeting_date, meeting_time, subject, discussion, decisions, follow_up, attendees, absentees
             FROM staff_meeting_minutes WHERE week_start = ? ORDER BY meeting_date DESC, meeting_time DESC, id DESC');
         $statement->execute([$week]);
         $minutes = $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -111,11 +161,14 @@ ob_start();
 </style>
 <h1>صورت جلسه</h1>
 <?php if ($canWrite): ?>
-  <details class="meeting-panel"<?= $error !== '' ? ' open' : '' ?>>
-    <summary>ثبت صورت جلسه</summary>
+  <details class="meeting-panel"<?= $error !== '' || $editId !== '' ? ' open' : '' ?>>
+    <summary><?= $editId !== '' ? 'ویرایش صورت جلسه' : 'ثبت صورت جلسه' ?></summary>
     <?php if ($error !== ''): ?><p role="alert"><?= e($error) ?></p><?php endif; ?>
     <form method="post" action="<?= e(url($route)) ?>">
       <?= csrf_field() ?>
+      <?php if ($editId !== ''): ?>
+        <input type="hidden" name="entry_id" value="<?= e($editId) ?>">
+      <?php endif; ?>
       <div class="meeting-fields">
         <label>تاریخ برگزاری (شمسی)
           <input class="input" id="meeting-date" name="meeting_date" type="text" data-jdp data-jdp-only-date
@@ -135,7 +188,10 @@ ob_start();
           <?php endif; ?>
         </label>
       <?php endforeach; ?>
-      <button type="submit" class="btn btn-primary">ثبت</button>
+      <button type="submit" class="btn btn-primary"><?= $editId !== '' ? 'ذخیرهٔ ویرایش' : 'ثبت' ?></button>
+      <?php if ($editId !== ''): ?>
+        <a class="btn btn-outline" href="<?= e(url($entryUrl)) ?>">انصراف</a>
+      <?php endif; ?>
     </form>
   </details>
 <?php endif; ?>
@@ -146,14 +202,13 @@ ob_start();
   <?php else: ?>
     <form method="get" action="<?= e(url($route)) ?>">
       <label>هفتهٔ برگزاری
-        <select class="input" name="week">
+        <select class="input" name="week" onchange="this.form.submit()">
           <?php foreach ($weeks as $start): ?>
             <?php $end = meeting_minutes_week_start($start)->modify('+6 days')->format('Y-m-d'); ?>
             <option value="<?= e($start) ?>"<?= $start === $week ? ' selected' : '' ?>><?= e(to_jalali_label($start) . ' تا ' . to_jalali_label($end)) ?></option>
           <?php endforeach; ?>
         </select>
       </label>
-      <button type="submit" class="btn btn-outline">نمایش هفته</button>
     </form>
     <?php foreach ($minutes as $entry): ?>
       <details class="meeting-entry">
@@ -165,6 +220,14 @@ ob_start();
             <dd><?= e($entry[$key]) ?></dd>
           <?php endforeach; ?>
         </dl>
+        <?php if ($canWrite): ?>
+          <form method="post" action="<?= e(url($route)) ?>" onsubmit="return confirm('این صورت جلسه حذف شود؟')" style="display:flex;flex-wrap:wrap">
+            <?= csrf_field() ?>
+            <input type="hidden" name="entry_id" value="<?= e($entry['id']) ?>">
+            <a class="btn btn-outline" href="<?= e(url($route . '?edit=' . $entry['id'])) ?>">ویرایش</a>
+            <button class="btn btn-outline" type="submit" name="action" value="delete">حذف</button>
+          </form>
+        <?php endif; ?>
       </details>
     <?php endforeach; ?>
   <?php endif; ?>
