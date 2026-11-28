@@ -13,7 +13,6 @@ header('Cache-Control: no-store');
 $fields = meeting_minutes_fields();
 $canWrite = meeting_minutes_can_write($pdo, $user);
 $editId = '';
-$entryUrl = $route;
 $values = [];
 $error = '';
 
@@ -41,7 +40,6 @@ try {
             redirect($route);
         }
         $editId = $requestedId;
-        $entryUrl = $route . '?week=' . $existing['week_start'];
         if ($method === 'GET') {
             $values = $existing;
             [$year, $month, $day] = array_map('intval', explode('-', $existing['meeting_date']));
@@ -58,7 +56,7 @@ try {
             $statement = $pdo->prepare('DELETE FROM staff_meeting_minutes WHERE id = ?');
             $statement->execute([$editId]);
             flash_set('success', 'صورت جلسه حذف شد.');
-            redirect($entryUrl);
+            redirect($route);
         }
         foreach (['meeting_date', 'meeting_time', ...array_keys($fields)] as $key) {
             $values[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : '';
@@ -97,24 +95,14 @@ try {
                 $statement->execute([...$parameters, bin2hex(random_bytes(12)), $userId]);
                 flash_set('success', 'صورت جلسه ثبت شد.');
             }
-            redirect($route . '?week=' . $week);
+            redirect($route);
         }
         http_response_code(422);
     }
 
-    $weeks = $pdo->query('SELECT DISTINCT week_start FROM staff_meeting_minutes ORDER BY week_start DESC')
-        ->fetchAll(PDO::FETCH_COLUMN);
-    $week = $existing['week_start'] ?? ($_GET['week'] ?? null);
-    if (!in_array($week, $weeks, true)) {
-        $week = $weeks[0] ?? null;
-    }
-    $minutes = [];
-    if ($week !== null) {
-        $statement = $pdo->prepare('SELECT id, meeting_date, meeting_time, subject, discussion, decisions, follow_up, attendees, absentees
-            FROM staff_meeting_minutes WHERE week_start = ? ORDER BY meeting_date DESC, meeting_time DESC, id DESC');
-        $statement->execute([$week]);
-        $minutes = $statement->fetchAll(PDO::FETCH_ASSOC);
-    }
+    $minutes = $pdo->query('SELECT id, meeting_date, meeting_time, subject, discussion, decisions, follow_up, attendees, absentees
+        FROM staff_meeting_minutes ORDER BY week_start DESC, meeting_date DESC, meeting_time DESC, id DESC')
+        ->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
     error_log('meeting minutes: ' . $e->getMessage());
     http_response_code(500);
@@ -190,26 +178,16 @@ ob_start();
       <?php endforeach; ?>
       <button type="submit" class="btn btn-primary"><?= $editId !== '' ? 'ذخیرهٔ ویرایش' : 'ثبت' ?></button>
       <?php if ($editId !== ''): ?>
-        <a class="btn btn-outline" href="<?= e(url($entryUrl)) ?>">انصراف</a>
+        <a class="btn btn-outline" href="<?= e(url($route)) ?>">انصراف</a>
       <?php endif; ?>
     </form>
   </details>
 <?php endif; ?>
 <section class="meeting-panel">
-  <h2>آرشیو هفتگی</h2>
-  <?php if ($weeks === []): ?>
+  <h2>آرشیو</h2>
+  <?php if ($minutes === []): ?>
     <p>هنوز صورت جلسه‌ای ثبت نشده است.</p>
   <?php else: ?>
-    <form method="get" action="<?= e(url($route)) ?>">
-      <label>هفتهٔ برگزاری
-        <select class="input" name="week" onchange="this.form.submit()">
-          <?php foreach ($weeks as $start): ?>
-            <?php $end = meeting_minutes_week_start($start)->modify('+6 days')->format('Y-m-d'); ?>
-            <option value="<?= e($start) ?>"<?= $start === $week ? ' selected' : '' ?>><?= e(to_jalali_label($start) . ' تا ' . to_jalali_label($end)) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </label>
-    </form>
     <?php foreach ($minutes as $entry): ?>
       <details class="meeting-entry">
         <summary><?= e($entry['subject']) ?> · <?= e(to_jalali_label($entry['meeting_date'])) ?> · <bdi dir="ltr"><?= e(to_fa_digits(substr($entry['meeting_time'], 0, 5))) ?></bdi></summary>
