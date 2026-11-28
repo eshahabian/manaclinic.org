@@ -15,6 +15,8 @@ $pageDescription = $series['description'] ?? 'آرشیو مجموعه‌های �
 $pageCanonical = url('/learn' . ($seriesSlug !== null ? '/' . $seriesSlug : ''));
 $pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261123views">';
 $learningViewCounts = $series !== null ? mana_learning_views($pdo, current_user()) : null;
+$allLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series) : [];
+$latestLesson = $allLessons[array_key_last($allLessons)] ?? null;
 ob_start();
 ?>
 <div class="container-page section mana-learning">
@@ -25,6 +27,14 @@ ob_start();
     <p><?= e($pageDescription) ?></p>
     <?php if (!$series): ?><p class="learning-note">از یک مجموعه شروع کنید و موضوع دلخواهتان را انتخاب کنید؛ درس‌های قبلی همیشه در آرشیو در دسترس‌اند.</p><?php endif; ?>
   </header>
+  <?php if ($latestLesson): ?>
+    <aside class="learning-empty" aria-label="جدیدترین درس">
+      <p class="learning-eyebrow"><?= e('جدیدترین درس · ' . $latestLesson['label']) ?></p>
+      <h2><?= e($latestLesson['title']) ?></h2>
+      <p><?= e($latestLesson['summary']) ?></p>
+      <a class="btn btn-primary" href="<?= e(url($latestLesson['path'])) ?>">خواندن جدیدترین درس ←</a>
+    </aside>
+  <?php endif; ?>
   <?php if (!$series): ?>
     <section class="learning-grid" aria-label="مجموعه‌های آموزشی">
       <?php foreach ($catalog as $slug => $item): $lessons = mana_learning_lessons($slug, $item); $latestLesson = $lessons ? $lessons[array_key_last($lessons)] : null; ?>
@@ -46,7 +56,7 @@ ob_start();
     </ol></section>
   <?php elseif (!$series['seasons']): ?>
     <section class="learning-empty"><h2>این مجموعه هنوز درسی ندارد</h2><p>پس از آماده‌شدن اولین درس، فهرست فصل‌ها و قسمت‌ها در همین صفحه در دسترس خواهد بود.</p><a class="learning-link" href="<?= e(url('/learn')) ?>">بازگشت به مجموعه‌ها ←</a></section>
-  <?php else: $allLessons = mana_learning_lessons($seriesSlug, $series); ?>
+  <?php else: ?>
     <div class="learning-series-intro">
       <p>درس‌های این مجموعه به‌صورت هفتگی به آرشیو اضافه می‌شوند. اینجا می‌توانید قسمت‌های موجود را به ترتیب بخوانید یا مستقیم سراغ قسمت دلخواهتان بروید.</p>
       <a class="btn btn-primary" href="<?= e(url($allLessons[0]['path'])) ?>">شروع از اولین درس ←</a>
