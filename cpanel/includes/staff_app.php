@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/web_push.php';
 require_once __DIR__ . '/video_call.php';
 require_once __DIR__ . '/staff_app_archive.php';
+require_once __DIR__ . '/meeting_minutes.php';
 
 function staff_app_sections(): array
 {
@@ -28,7 +29,7 @@ function staff_app_full_access(array $user): bool
 
 function staff_app_allowed(array $user): bool
 {
-    return staff_app_full_access($user) || ($user['role'] ?? '') === 'DOCTOR';
+    return meeting_minutes_is_accountant($user) || staff_app_full_access($user) || ($user['role'] ?? '') === 'DOCTOR';
 }
 
 function staff_app_limited_doctor(array $user): bool
@@ -38,6 +39,16 @@ function staff_app_limited_doctor(array $user): bool
 
 function staff_app_path_allowed(array $user, string $path, string $method): bool
 {
+    if ($path === '/app/meeting-minutes') {
+        return match ($method) {
+            'GET' => meeting_minutes_can_read($GLOBALS['pdo'], $user),
+            'POST' => meeting_minutes_can_write($GLOBALS['pdo'], $user),
+            default => false,
+        };
+    }
+    if (meeting_minutes_is_accountant($user)) {
+        return $path === '/app' && $method === 'GET';
+    }
     if ($path === '/app/therapist-guide' || str_starts_with($path, '/app/therapist-guide/')) {
         require_once __DIR__ . '/therapist_guide_results.php';
         return $path === '/app/therapist-guide' && $method === 'GET'

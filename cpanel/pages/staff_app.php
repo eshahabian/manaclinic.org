@@ -12,7 +12,7 @@ $role = (string) ($user['role'] ?? '');
 $canManageApp = $role === 'SECRETARY' || staff_app_is_eshahabian($user);
 $name = trim((string) ($user['name'] ?? ''));
 
-if ($path === '/app/excel-reports') {
+if ($path === '/app/excel-reports' && !meeting_minutes_is_accountant($user)) {
     require __DIR__ . '/clinic_excel_reports.php';
     exit;
 }
@@ -22,7 +22,18 @@ if (!staff_app_path_allowed($user, $path, $method)) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
-    echo 'دسترسی شما در برنامه به وقت‌های خودتان، چت‌ها و پروفایل خودتان است.';
+    echo 'شما به این بخش از برنامه دسترسی ندارید.';
+    exit;
+}
+
+if ($path === '/app/meeting-minutes') {
+    require __DIR__ . '/staff_meeting_minutes.php';
+    exit;
+}
+
+if (meeting_minutes_is_accountant($user)) {
+    staff_app_render('home', 'برنامه داخلی', '', '<div class="sapp-grid">'
+        . '<a class="sapp-tile" href="' . e(url('/app/meeting-minutes')) . '"><strong>صورت جلسه</strong></a></div>', true);
     exit;
 }
 
@@ -581,6 +592,12 @@ if ($section === 'home') {
       <p><span><?= staff_app_limited_doctor($user) ? 'برنامه درمانگر' : 'داشبورد مدیریتی' ?></span><span class="sapp-hello-date"><?= e($helloJalali) ?> <i>·</i> <bdi dir="ltr"><?= e($helloGregorian) ?></bdi></span></p>
     </div>
     <div class="sapp-grid">
+      <?php if (staff_app_home_tile_allowed($user, '/app/meeting-minutes')): ?>
+      <a class="sapp-tile" href="<?= e(url('/app/meeting-minutes')) ?>">
+        <span class="sapp-ico sapp-ico-teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 3h4"/></svg></span>
+        <strong>صورت جلسه</strong>
+      </a>
+      <?php endif; ?>
       <?php if (staff_app_home_tile_allowed($user, '/app/appointments')): ?>
       <a class="sapp-tile" href="<?= e(url('/app/appointments')) ?>">
         <span class="sapp-ico sapp-ico-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3.5V7M16 3.5V7M4 10h16"/></svg></span>
