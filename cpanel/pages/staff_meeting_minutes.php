@@ -72,6 +72,29 @@ try {
     return;
 }
 
+if ($canWrite) {
+    $picker = '/assets/vendor/jalali/jalalidatepicker.min';
+    $GLOBALS['pageHead'] = ($GLOBALS['pageHead'] ?? '')
+        . '<link rel="stylesheet" href="' . e(url($picker . '.css')) . '">';
+    $GLOBALS['pageScripts'] = ($GLOBALS['pageScripts'] ?? '')
+        . '<script src="' . e(url($picker . '.js')) . '"></script>'
+        . '<script>
+          if (window.jalaliDatepicker) {
+            jalaliDatepicker.startWatch({
+              selector: "#meeting-date",
+              time: false,
+              hideAfterChange: true,
+              showTodayBtn: true,
+              showEmptyBtn: false,
+              autoReadOnlyInput: true,
+              persianDigits: true,
+              zIndex: 100000,
+              container: "body"
+            });
+          }
+        </script>';
+}
+
 ob_start();
 ?>
 <style>
@@ -95,7 +118,9 @@ ob_start();
       <?= csrf_field() ?>
       <div class="meeting-fields">
         <label>تاریخ برگزاری (شمسی)
-          <input class="input" name="meeting_date" value="<?= e($values['meeting_date'] ?? '') ?>" maxlength="10" placeholder="۱۴۰۵/۰۹/۰۷" dir="ltr" required>
+          <input class="input" id="meeting-date" name="meeting_date" type="text" data-jdp data-jdp-only-date
+                 autocomplete="off" value="<?= e($values['meeting_date'] ?? '') ?>" maxlength="10"
+                 placeholder="انتخاب تاریخ" dir="ltr" required>
         </label>
         <label>زمان برگزاری
           <input class="input" name="meeting_time" type="time" value="<?= e($values['meeting_time'] ?? '') ?>" dir="ltr" required>
