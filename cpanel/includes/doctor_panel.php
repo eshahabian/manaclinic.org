@@ -82,6 +82,10 @@ function doctor_nav(): array
         require_once __DIR__ . '/clinic_rooms.php';
     }
     $deskUser = current_user();
+    require_once __DIR__ . '/meeting_minutes.php';
+    if ($pdo instanceof PDO && ($deskUser['role'] ?? '') === 'DOCTOR' && meeting_minutes_can_read($pdo, $deskUser)) {
+        $nav[] = ['type' => 'link', 'href' => '/doctor/meeting-minutes', 'label' => 'صورت جلسه'];
+    }
     if ($deskUser && function_exists('clinic_rooms_user_allowed') && clinic_rooms_user_allowed($deskUser) && (string) ($deskUser['role'] ?? '') === 'DOCTOR') {
         $nav[] = ['type' => 'link', 'href' => '/admin/rooms', 'label' => 'اتاق‌ها'];
         $nav[] = ['type' => 'link', 'href' => '/admin/outreach', 'label' => 'مراجعه‌کنندگان قدیمی'];
@@ -177,7 +181,7 @@ function doctor_nav(): array
         if (sms_settings_allowed(current_user())) $tail[]=['type'=>'link','href'=>'/admin/sms-settings','label'=>'تنظیمات پیامک'];
     }
     return group_panel_nav(array_merge($nav, $tail), [
-        'اصلی' => ['/doctor/consult-requests', '/doctor/feedback', '/doctor/therapy', '/doctor/path'],
+        'اصلی' => ['/doctor/consult-requests', '/doctor/feedback', '/doctor/therapy', '/doctor/path', '/doctor/meeting-minutes'],
         'نوبت‌ها و مراجعه‌کنندگان' => ['/doctor/appointments', '/doctor/appointment-history', '/doctor/availability', '/secretary/patients', '/doctor/patients', '/admin/outreach'],
         'پیام‌ها و اعلان‌ها' => ['/doctor/staff-messages', '/doctor/notifications', '/video-call'],
         'منشی‌ها' => ['/doctor/secretary-messages', '/doctor/staff-hours', '/doctor/secretary-tasks'],

@@ -2,11 +2,16 @@
 declare(strict_types=1);
 
 /** @var PDO $pdo */
-// Authentication and method-specific authorization are enforced by staff_app.php.
-$route = '/app/meeting-minutes';
+// Both entry points authorize the request before rendering this shared page.
+$route = $path;
+if (!isset($renderMeetingMinutes)) {
+    $renderMeetingMinutes = static function (string $title, string $html) use ($user): void {
+        staff_app_render('meeting-minutes', $title, '', $html, meeting_minutes_is_accountant($user));
+    };
+}
+header('Cache-Control: no-store');
 $fields = meeting_minutes_fields();
 $canWrite = $method === 'POST' || meeting_minutes_can_write($pdo, $user);
-$locked = meeting_minutes_is_accountant($user);
 $values = [];
 $error = '';
 
@@ -63,7 +68,7 @@ try {
 } catch (Throwable $e) {
     error_log('meeting minutes: ' . $e->getMessage());
     http_response_code(500);
-    staff_app_render('meeting-minutes', 'صورت جلسه', '', '<h1>صورت جلسه</h1><p>بارگذاری یا ذخیرهٔ صورت جلسه انجام نشد. دوباره تلاش کنید.</p>', $locked);
+    $renderMeetingMinutes('صورت جلسه', '<h1>صورت جلسه</h1><p>بارگذاری یا ذخیرهٔ صورت جلسه انجام نشد. دوباره تلاش کنید.</p>');
     return;
 }
 
@@ -140,4 +145,4 @@ ob_start();
   <?php endif; ?>
 </section>
 <?php
-staff_app_render('meeting-minutes', 'صورت جلسه', '', ob_get_clean(), $locked);
+$renderMeetingMinutes('صورت جلسه', ob_get_clean());

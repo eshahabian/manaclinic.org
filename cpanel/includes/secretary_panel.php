@@ -31,6 +31,9 @@ function secretary_nav(): array
     if (!function_exists('patient_wallet_paused') || !patient_wallet_paused()) {
         $nav[] = ['href' => '/secretary/balances', 'label' => 'بدهکاران و بستانکاران'];
     }
+    if ((current_user()['role'] ?? '') === 'SECRETARY') {
+        $nav[] = ['href' => '/secretary/meeting-minutes', 'label' => 'صورت جلسه'];
+    }
     $nav = array_merge($nav, [
         ['href' => '/secretary/board', 'label' => 'یادداشت مشترک'],
         ['href' => '/secretary/secretary-tasks', 'label' => 'لیست کارهای روزانه'],
@@ -43,7 +46,7 @@ function secretary_nav(): array
         $nav[] = $videoLink;
     }
     return group_panel_nav($nav, [
-        'اصلی' => ['/secretary/consult-requests', '/secretary/complaints'],
+        'اصلی' => ['/secretary/consult-requests', '/secretary/complaints', '/secretary/meeting-minutes'],
         'نوبت‌ها و مراجعه‌کنندگان' => ['/secretary/appointments', '/secretary/patients'],
         'پیام‌ها و یادداشت‌ها' => ['/secretary/messages', '/secretary/board', '/video-call'],
         'محتوا' => ['/secretary/articles', '/secretary/workshops', '/staff/excel-reports'],

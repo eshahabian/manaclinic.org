@@ -41,7 +41,8 @@ function ensure_accountant_account(PDO $pdo): void
 
 function accountant_nav(): array
 {
-    return [
+    require_once __DIR__ . '/meeting_minutes.php';
+    $nav = [
         ['type' => 'group', 'label' => 'اصلی'],
         ['href' => '/accountant', 'label' => 'خلاصه مالی'],
         ['href' => '/accountant/payments', 'label' => 'پرداخت‌ها'],
@@ -49,9 +50,14 @@ function accountant_nav(): array
         ['href' => '/accountant/payouts', 'label' => 'پرداخت درمانگرها'],
         ['type' => 'group', 'label' => 'مدیریت'],
         ['href' => '/accountant/petty-cash', 'label' => 'تنخواه'],
+    ];
+    if (meeting_minutes_is_accountant(current_user() ?? [])) {
+        $nav[] = ['href' => '/accountant/meeting-minutes', 'label' => 'صورت جلسه'];
+    }
+    return array_merge($nav, [
         ['type' => 'group', 'label' => 'تنظیمات'],
         ['href' => '/change-password', 'label' => 'تغییر رمز عبور'],
-    ];
+    ]);
 }
 
 function render_accountant_page(string $title, string $innerHtml): void
