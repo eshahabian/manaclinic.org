@@ -955,7 +955,7 @@ function appointment_card_pilot_amount_label(array $row): string
         return '';
     }
 
-    return to_fa_digits(number_format($toman, 0, '', ','));
+    return to_fa_digits(number_format($toman, 0, '', '/'));
 }
 
 /** پیام واریز نوبت آزمایشی. نام، زمان و مبلغ از نوبت و پنل درمانگر است. */
@@ -970,12 +970,10 @@ function appointment_card_pilot_sms_body(array $row): string
     $amount = appointment_card_pilot_amount_label($row);
     $lines = [
         'مرکز روانشناسی و مشاوره مانا',
-        'نوبت شما با دکتر ' . $doctor . ($when !== '' ? '، ' . $when : ''),
-        '',
-        'برای قطعی شدن نوبت',
+        'دکتر ' . $doctor . ($when !== '' ? '، ' . $when : ''),
     ];
     if ($amount !== '') {
-        $lines[] = 'مبلغ ' . $amount;
+        $lines[] = $amount;
     }
     $lines[] = 'شماره کارت';
     $lines[] = '5041721059902990';
