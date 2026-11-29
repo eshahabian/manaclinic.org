@@ -3535,20 +3535,24 @@ tr.secretary-account-row[hidden] {
 }
 .appt-pilot-reject { grid-column: 1 / -1; justify-self: end; }
 .appt-pilot-receipt, .appt-pilot-other { grid-column: 1 / -1; }
-.appt-pilot-initial, .appt-pilot-final {
+.appt-pilot-stage {
+  grid-column: 1 / -1;
   min-width: 0;
-  padding: .85rem;
-  border: 1px solid var(--border, #d5ded9);
-  border-radius: .9rem;
+  display: grid;
+  gap: .85rem;
 }
-.appt-pilot-initial { grid-column: 1; }
-.appt-pilot-final { grid-column: 2; }
-.appt-pilot-initial p { margin: .45rem 0 0; font-size: .85rem; }
-.appt-pilot-final > label { flex-basis: 100% !important; }
+.appt-pilot-stage-row {
+  display: flex;
+  gap: .75rem;
+  align-items: end;
+  overflow-x: auto;
+}
+.appt-pilot-stage-row fieldset { border: 0; padding: 0; margin: 0; min-inline-size: max-content; }
+.appt-pilot-stage-row .sec-room-picks { flex-wrap: nowrap; }
+.appt-pilot-stage-row > button { margin-inline-start: auto; flex-shrink: 0; white-space: nowrap; }
 .appt-pilot-other > summary { cursor: pointer; }
 @media (max-width: 680px) {
   .appt-card-actions.appt-pilot-actions { grid-template-columns: minmax(0, 1fr); }
-  .appt-pilot-final { grid-column: 1; }
 }
 .appt-cancel-form {
   flex: 1 1 100%;

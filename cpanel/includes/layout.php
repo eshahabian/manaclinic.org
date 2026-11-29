@@ -95,7 +95,7 @@ if ($user) {
   })();
   </script>
   <?= seo_render_head() ?>
-  <link rel="stylesheet" href="<?= e(url('/assets/css/style.css')) ?>?v=20261129appointments">
+  <link rel="stylesheet" href="<?= e(url('/assets/css/style.css')) ?>?v=20261129appointment-stage">
 
   <link rel="stylesheet" href="<?= e(url('/assets/css/mana-look.css')) ?>?v=20260930b">
   <?php

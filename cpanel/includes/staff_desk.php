@@ -1374,13 +1374,13 @@ function staff_receipt_user_can_view(PDO $pdo, array $user, string $paymentId): 
     return (bool) $ws->fetch();
 }
 
-function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool $canUpload = false, ?string $next = null, bool $canConfirm = false): string
+function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool $canUpload = false, ?string $next = null, bool $canConfirm = false, bool $pilotUpload = false): string
 {
     if (!$paymentId) {
         return '';
     }
     if (function_exists('receipt_upload_paused') && receipt_upload_paused()) {
-        $canUpload = false;
+        $canUpload = $pilotUpload;
         $canConfirm = false;
     }
     ob_start();

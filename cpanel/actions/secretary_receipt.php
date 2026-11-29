@@ -3,10 +3,6 @@ declare(strict_types=1);
 
 $user = require_login(['SECRETARY', 'ADMIN']);
 csrf_verify();
-if (function_exists('receipt_upload_paused') && receipt_upload_paused()) {
-    flash_set('error', 'آپلود فیش فعلاً غیرفعال است.');
-    redirect('/secretary/appointments');
-}
 
 $paymentId = trim(post('payment_id'));
 if ($paymentId === '') {
@@ -15,7 +11,7 @@ if ($paymentId === '') {
 }
 
 $stmt = $pdo->prepare('
-  SELECT p.id, p.receipt_path, p.ref_id, a.starts_at, a.status
+  SELECT p.id, p.receipt_path, p.ref_id, a.starts_at, a.status, a.id AS appointment_id, a.patient_id
   FROM payments p
   JOIN appointments a ON a.id = p.appointment_id
   WHERE p.id=?
@@ -28,8 +24,22 @@ if (!$payment) {
     redirect('/secretary/appointments');
 }
 if (($payment['ref_id'] ?? '') === 'CARD_PILOT') {
-    flash_set('error', 'فیش این نوبت آزمایشی باید توسط مراجع بارگذاری شود.');
-    redirect('/secretary/appointments?tab=reservations');
+    $next = safe_next_path(post('next')) ?? '/secretary/appointments?tab=reservations';
+    try {
+        if (($user['role'] ?? '') !== 'SECRETARY' || $payment['status'] !== 'PENDING_PAYMENT') {
+            throw new RuntimeException('ثبت رسید فقط پس از تأیید اولیه و توسط منشی انجام می‌شود.');
+        }
+        require_once __DIR__ . '/../includes/appointment_payment.php';
+        patient_upload_appointment_receipt($pdo, (string) $payment['appointment_id'], (string) $payment['patient_id'], $_FILES['receipt'] ?? []);
+        flash_set('success', 'رسید ثبت شد. پس از بررسی، تأیید نهایی را بزنید.');
+    } catch (Throwable $e) {
+        flash_set('error', $e->getMessage());
+    }
+    redirect($next);
+}
+if (function_exists('receipt_upload_paused') && receipt_upload_paused()) {
+    flash_set('error', 'آپلود فیش فعلاً غیرفعال است.');
+    redirect('/secretary/appointments');
 }
 
 try {

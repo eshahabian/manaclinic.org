@@ -125,7 +125,8 @@ $appointmentDoneView = !empty($appointmentDoneView);
             <?= appointment_hold_reject_form_html($a, $deskNext) ?>
           <?php endif; ?>
           <?php if ($pilotActions): ?></div><div class="appt-pilot-receipt"><?php endif; ?>
-          <?= staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay, $receiptNext, !$appointmentDoneView && !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID') ?>
+          <?php $pilotUpload = $pilotActions && ($a['status'] ?? '') === 'PENDING_PAYMENT' && empty($a['receipt_path']) && (current_user()['role'] ?? '') === 'SECRETARY'; ?>
+          <?= staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay || $pilotUpload, $receiptNext, !$appointmentDoneView && !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload) ?>
           <?php if ($pilotActions): ?></div><?php endif; ?>
           <?php if (appointment_staff_can_record_settled_usd($a)): ?>
             <form method="post" action="<?= e(url('/secretary/appointments')) ?>">
