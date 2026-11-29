@@ -1062,14 +1062,21 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
               <input type="hidden" name="action" value="approve_booking">
               <input type="hidden" name="appointment_id" value="<?= e($id) ?>">
               <input type="hidden" name="next" value="<?= e($next) ?>">
-              <label>اتاق جلسه
-                <select class="input" name="room_no" <?= appointment_is_online_mode($row) ? '' : 'required' ?>>
-                  <option value="">انتخاب اتاق</option>
+              <?php $online = appointment_is_online_mode($row); ?>
+              <fieldset style="border:0;padding:0;margin:0 0 .45rem">
+                <legend class="label">اتاق جلسه</legend>
+                <div class="sec-room-picks">
+                  <?php if ($online): ?>
+                    <label class="sec-room-pick"><input type="radio" name="room_no" value=""<?= empty($row['room_no']) ? ' checked' : '' ?>><span>بدون اتاق</span></label>
+                  <?php endif; ?>
                   <?php foreach (secretary_room_choice_list() as $choice): ?>
-                    <option value="<?= e($choice['value']) ?>"<?= (string) ($row['room_no'] ?? '') === $choice['value'] ? ' selected' : '' ?>><?= e($choice['label']) ?></option>
+                    <label class="sec-room-pick">
+                      <input type="radio" name="room_no" value="<?= e($choice['value']) ?>"<?= (string) ($row['room_no'] ?? '') === $choice['value'] ? ' checked' : '' ?><?= $online ? '' : ' required' ?>>
+                      <span><?= e($choice['label']) ?></span>
+                    </label>
                   <?php endforeach; ?>
-                </select>
-              </label>
+                </div>
+              </fieldset>
               <button type="submit" class="btn btn-primary btn-sm">تأیید اولیه</button>
             </form>
             <p class="muted">با تأیید اولیه پیامک واریز می‌رود. نوبت هنوز رزرو نمی‌شود.</p>

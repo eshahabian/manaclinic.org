@@ -930,9 +930,9 @@ function appointment_card_pilot_schedule_phrase(string $startsAt): string
     $weekdays = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
     $weekday = $weekdays[(int) date('w', $ts)] ?? '';
     $minute = (int) date('i', $ts);
-    $time = 'ساعت ' . ($minute === 0
+    $time = $minute === 0
         ? (string) (int) date('G', $ts)
-        : date('H:i', $ts));
+        : date('H:i', $ts);
     $parts = explode('-', date('Y-m-d', $ts));
     if (count($parts) !== 3 || !function_exists('gregorian_to_jalali')) {
         return trim('روز ' . $weekday . ' ' . $time);
@@ -970,18 +970,14 @@ function appointment_card_pilot_sms_body(array $row): string
     $amount = appointment_card_pilot_amount_label($row);
     $lines = [
         'مرکز روانشناسی و مشاوره مانا',
-        'با سلام و احترام',
-        '',
-        'زمان مشاوره شما با دکتر ' . $doctor . ($when !== '' ? ' ' . $when : '') . ' خواهد بود.',
-        'لطفا برای قطعی شدن زمان جلسه',
+        'دکتر ' . $doctor . ($when !== '' ? '، ' . $when : ''),
     ];
     if ($amount !== '') {
         $lines[] = $amount;
     }
     $lines[] = 'شماره کارت';
     $lines[] = '5041721059902990';
-    $lines[] = 'بنام الهه علائیان عکس را هم برای ما بفرستید.';
-    $lines[] = 'باسپاس از حضور و همراهی شما';
+    $lines[] = 'به نام الهه علائیان';
 
     return implode("\n", $lines);
 }
