@@ -121,11 +121,11 @@ $appointmentDoneView = !empty($appointmentDoneView);
         <?php $pilotActions = appointment_is_card_receipt_pilot($a) && $openHold; ?>
         <div class="appt-card-actions<?= $pilotActions ? ' appt-pilot-actions' : '' ?>">
           <?php if ($pilotActions): ?><div class="appt-pilot-reject"><?php endif; ?>
-          <?php if (!$appointmentDoneView && $openHold && function_exists('appointment_hold_reject_form_html')): ?>
+          <?php if (!$pilotActions && !$appointmentDoneView && $openHold && function_exists('appointment_hold_reject_form_html')): ?>
             <?= appointment_hold_reject_form_html($a, $deskNext) ?>
           <?php endif; ?>
           <?php if ($pilotActions): ?></div><div class="appt-pilot-receipt"><?php endif; ?>
-          <?php $pilotUpload = $pilotActions && ($a['status'] ?? '') === 'PENDING_PAYMENT' && empty($a['receipt_path']) && (current_user()['role'] ?? '') === 'SECRETARY'; ?>
+          <?php $pilotUpload = $pilotActions && ($a['status'] ?? '') === 'PENDING_PAYMENT' && (current_user()['role'] ?? '') === 'SECRETARY'; ?>
           <?= staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay || $pilotUpload, $receiptNext, !$appointmentDoneView && !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload) ?>
           <?php if ($pilotActions): ?></div><?php endif; ?>
           <?php if (appointment_staff_can_record_settled_usd($a)): ?>
@@ -142,7 +142,7 @@ $appointmentDoneView = !empty($appointmentDoneView);
           <?php endif; ?>
           <?php if ($pilotActions): ?><details class="appt-pilot-other"><summary>گزینه‌های لغو و حذف</summary><?php endif; ?>
           <?php if ((string) ($a['status'] ?? '') !== 'COMPLETED'): ?>
-            <?= secretary_patient_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), $deskNext) ?>
+            <?= secretary_patient_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), $deskNext, $pilotActions && !$appointmentDoneView && (current_user()['role'] ?? '') === 'SECRETARY') ?>
           <?php endif; ?>
           <?php if (!$appointmentDoneView): ?>
             <?= admin_appointment_delete_form((string) ($a['id'] ?? ''), $deskNext) ?>

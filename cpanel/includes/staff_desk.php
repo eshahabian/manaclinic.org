@@ -1408,6 +1408,16 @@ function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool 
         </form>
         <?php
     }
+    if ($pilotUpload && $receiptPath) {
+        ?>
+        <form method="post" action="<?= e(url('/secretary/receipt')) ?>" onsubmit="return confirm('فایل رسید حذف شود؟')">
+          <?= csrf_field() ?>
+          <input type="hidden" name="payment_id" value="<?= e($paymentId) ?>">
+          <input type="hidden" name="next" value="<?= e($next ?? '') ?>">
+          <button class="btn btn-outline btn-sm" type="submit" name="receipt_action" value="delete">حذف فیش</button>
+        </form>
+        <?php
+    }
     if ($canConfirm && $receiptPath) {
         ?>
         <form method="post" action="<?= e(url('/secretary/appointments')) ?>" style="display:inline">

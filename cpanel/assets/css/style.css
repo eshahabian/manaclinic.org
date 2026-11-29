@@ -3535,6 +3535,7 @@ tr.secretary-account-row[hidden] {
 }
 .appt-pilot-reject { grid-column: 1 / -1; justify-self: end; }
 .appt-pilot-receipt, .appt-pilot-other { grid-column: 1 / -1; }
+.appt-pilot-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .appt-pilot-stage {
   grid-column: 1 / -1;
   min-width: 0;
@@ -3549,7 +3550,7 @@ tr.secretary-account-row[hidden] {
 }
 .appt-pilot-stage-row fieldset { border: 0; padding: 0; margin: 0; min-inline-size: max-content; }
 .appt-pilot-stage-row .sec-room-picks { flex-wrap: nowrap; }
-.appt-pilot-stage-row > button { margin-inline-start: auto; flex-shrink: 0; white-space: nowrap; }
+.appt-pilot-stage-buttons { display: flex; gap: .45rem; margin-inline-start: auto; flex-shrink: 0; white-space: nowrap; }
 .appt-pilot-other > summary { cursor: pointer; }
 @media (max-width: 680px) {
   .appt-card-actions.appt-pilot-actions { grid-template-columns: minmax(0, 1fr); }

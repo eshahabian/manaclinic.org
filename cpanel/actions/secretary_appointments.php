@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/appointment_payment.php';
 $user = require_login(['SECRETARY', 'ADMIN']);
 csrf_verify();
 
-$action = post('action');
+$action = post('reject_request') === '1' ? 'reject_booking' : post('action');
 $next = safe_next_path(post('next')) ?? '/secretary/appointments';
 
 if ($action === 'set_session_mode') {

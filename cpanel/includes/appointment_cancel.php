@@ -367,14 +367,14 @@ function appointment_notes_html(array $row): string
     return $html;
 }
 
-function secretary_patient_cancel_form(string $appointmentId, string $status, string $next = '/secretary/appointments'): string
+function secretary_patient_cancel_form(string $appointmentId, string $status, string $next = '/secretary/appointments', bool $sharedNote = false): string
 {
     if ($appointmentId === '' || !staff_can_mark_patient_cancelled($status)) {
         return '';
     }
     ob_start();
     ?>
-    <form class="appt-cancel-form" method="post" action="<?= e(url('/secretary/appointments')) ?>">
+    <form class="appt-cancel-form" method="post" action="<?= e(url('/secretary/appointments')) ?>"<?= $sharedNote ? ' onsubmit="this.elements.note.value=this.closest(\'.appt-pilot-actions\').querySelector(\'.appt-pilot-stage textarea\').value"' : '' ?>>
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="cancel_patient">
       <input type="hidden" name="appointment_id" value="<?= e($appointmentId) ?>">
@@ -384,8 +384,12 @@ function secretary_patient_cancel_form(string $appointmentId, string $status, st
         <option value="patient">از سمت مراجع — حداقل ۲۴ ساعت کل مبلغ، کمتر از ۲۴ ساعت بدون استرداد</option>
         <option value="clinic"><?= (function_exists('patient_wallet_paused') && patient_wallet_paused()) ? 'از سمت منشی — حتی یک دقیقه مانده باشد کل مبلغ برمی‌گردد' : 'از سمت منشی — حتی یک دقیقه مانده باشد کل مبلغ به کیف پول برمی‌گردد' ?></option>
       </select>
+      <?php if ($sharedNote): ?>
+      <input type="hidden" name="note">
+      <?php else: ?>
       <label class="label" for="cancel-note-<?= e($appointmentId) ?>">یادداشت کنسلی</label>
       <textarea class="input" id="cancel-note-<?= e($appointmentId) ?>" name="note" rows="2" placeholder="یادداشت کنسلی را بنویسید"></textarea>
+      <?php endif; ?>
       <button type="submit" class="btn btn-outline btn-sm">ثبت کنسلی</button>
     </form>
     <?php

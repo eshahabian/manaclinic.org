@@ -29,6 +29,22 @@ if (($payment['ref_id'] ?? '') === 'CARD_PILOT') {
         if (($user['role'] ?? '') !== 'SECRETARY' || $payment['status'] !== 'PENDING_PAYMENT') {
             throw new RuntimeException('ثبت رسید فقط پس از تأیید اولیه و توسط منشی انجام می‌شود.');
         }
+        if (post('receipt_action') === 'delete') {
+            $deleted = $pdo->prepare("
+              UPDATE payments p JOIN appointments a ON a.id=p.appointment_id
+              SET p.receipt_path=NULL
+              WHERE p.id=? AND p.ref_id='CARD_PILOT' AND p.status='PENDING'
+                AND a.status='PENDING_PAYMENT' AND p.receipt_path=?
+            ");
+            $deleted->execute([$paymentId, $payment['receipt_path']]);
+            if ($deleted->rowCount() !== 1) {
+                throw new RuntimeException('رسید تغییر کرده یا نوبت قطعی شده است.');
+            }
+            @unlink(staff_receipt_abs((string) $payment['receipt_path']));
+            staff_log_action($pdo, (string) $user['id'], 'receipt_delete', 'payment', $paymentId);
+            flash_set('success', 'رسید حذف شد.');
+            redirect($next);
+        }
         require_once __DIR__ . '/../includes/appointment_payment.php';
         patient_upload_appointment_receipt($pdo, (string) $payment['appointment_id'], (string) $payment['patient_id'], $_FILES['receipt'] ?? []);
         flash_set('success', 'رسید ثبت شد. پس از بررسی، تأیید نهایی را بزنید.');
@@ -36,6 +52,10 @@ if (($payment['ref_id'] ?? '') === 'CARD_PILOT') {
         flash_set('error', $e->getMessage());
     }
     redirect($next);
+}
+if (post('receipt_action') === 'delete') {
+    flash_set('error', 'حذف این رسید از این مسیر ممکن نیست.');
+    redirect('/secretary/appointments');
 }
 if (function_exists('receipt_upload_paused') && receipt_upload_paused()) {
     flash_set('error', 'آپلود فیش فعلاً غیرفعال است.');

@@ -1083,15 +1083,18 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
                 <?php endforeach; ?>
               </div>
             </fieldset>
+            <div class="appt-pilot-stage-buttons">
             <?php if ($initial || $ready): ?>
               <button class="btn btn-primary btn-sm" type="submit" name="pay_choice" value="paid"><?= $initial ? 'تأیید اولیه' : 'تأیید نهایی' ?></button>
             <?php else: ?>
               <button class="btn btn-outline btn-sm" type="button" disabled>در انتظار پرداخت</button>
             <?php endif; ?>
+              <button class="btn btn-outline btn-sm" type="submit" name="reject_request" value="1" formaction="<?= e(url('/secretary/appointments')) ?>" formnovalidate onclick="return confirm('درخواست رد شود؟')">رد درخواست</button>
+            </div>
           </div>
           <label>
             <span class="label">یادداشت منشی</span>
-            <textarea class="input" name="note" rows="2"<?= !$initial && !$ready ? ' readonly' : '' ?>><?= e(trim((string) ($row['staff_payment_note'] ?? ''))) ?></textarea>
+            <textarea class="input" id="pilot-note-<?= e($id) ?>" name="note" rows="2"><?= e(trim((string) ($row['staff_payment_note'] ?? ''))) ?></textarea>
           </label>
         </form>
         <?php
