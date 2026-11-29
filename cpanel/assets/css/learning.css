@@ -29,7 +29,8 @@
 .learning-episode h3{font-size:1.1rem;margin:0;line-height:1.9}.learning-episode p{color:var(--muted);margin:.4rem 0;font-size:.85rem}
 .learning-episode .learning-link{margin-inline-start:auto;white-space:nowrap;font-size:.85rem}
 .learning-card-action{display:flex;align-items:center;gap:1rem;margin-inline-start:auto}
-.learning-card-action-with-image{flex:1}
+.learning-episode:has(.learning-card-action-with-image)>div{flex:1;min-width:0}
+.learning-card-action-with-image{flex:0 0 42%}
 .learning-card-thumbnail{position:relative;flex:1;min-width:144px}
 .learning-card-thumbnail>img{position:absolute;inset-inline:0;top:50%;margin-inline:auto;transform:translateY(-50%);width:144px;height:96px;object-fit:cover;border-radius:10px}
 .learning-card-action .learning-link{margin:0;width:auto}
