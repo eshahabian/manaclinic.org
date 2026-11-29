@@ -3525,6 +3525,31 @@ tr.secretary-account-row[hidden] {
   align-items: center;
 }
 .appt-card-actions form { margin: 0; }
+.appt-card-actions.appt-pilot-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: .85rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--border, #d5ded9);
+}
+.appt-pilot-reject { grid-column: 1 / -1; justify-self: end; }
+.appt-pilot-receipt, .appt-pilot-other { grid-column: 1 / -1; }
+.appt-pilot-initial, .appt-pilot-final {
+  min-width: 0;
+  padding: .85rem;
+  border: 1px solid var(--border, #d5ded9);
+  border-radius: .9rem;
+}
+.appt-pilot-initial { grid-column: 1; }
+.appt-pilot-final { grid-column: 2; }
+.appt-pilot-initial p { margin: .45rem 0 0; font-size: .85rem; }
+.appt-pilot-final > label { flex-basis: 100% !important; }
+.appt-pilot-other > summary { cursor: pointer; }
+@media (max-width: 680px) {
+  .appt-card-actions.appt-pilot-actions { grid-template-columns: minmax(0, 1fr); }
+  .appt-pilot-final { grid-column: 1; }
+}
 .appt-cancel-form {
   flex: 1 1 100%;
   display: grid;

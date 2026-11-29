@@ -1057,7 +1057,7 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
         if ($pilotStatus === 'PENDING_APPROVAL' || ($pilotStatus === 'PENDING_PAYMENT' && !appointment_payment_awaiting_receipt_review($row))) {
             ob_start();
             ?>
-            <form method="post" action="<?= e(url('/secretary/appointments')) ?>">
+            <form class="appt-pilot-initial" method="post" action="<?= e(url('/secretary/appointments')) ?>">
               <?= csrf_field() ?>
               <input type="hidden" name="action" value="approve_booking">
               <input type="hidden" name="appointment_id" value="<?= e($id) ?>">
@@ -1078,12 +1078,13 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
                 </div>
               </fieldset>
               <button type="submit" class="btn btn-primary btn-sm">تأیید اولیه</button>
+              <p class="muted">با تأیید اولیه پیامک واریز می‌رود. نوبت هنوز رزرو نمی‌شود.</p>
             </form>
-            <p class="muted">با تأیید اولیه پیامک واریز می‌رود. نوبت هنوز رزرو نمی‌شود.</p>
             <?php
             $pilotApproval = (string) ob_get_clean();
         }
-        if ($pilotStatus !== 'PENDING_PAYMENT') {
+        if ($pilotStatus !== 'PENDING_PAYMENT'
+            || (!empty($pilotApproval) && empty($row['room_no']) && !appointment_is_online_mode($row))) {
             return $pilotApproval ?? '';
         }
     }
@@ -1100,11 +1101,14 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
     ob_start();
     echo $pilotApproval ?? '';
     ?>
-    <form method="post" action="<?= e(url($action)) ?>" enctype="multipart/form-data" class="appt-confirm-pay-form sec-room-form" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:end;margin:0;flex-basis:100%">
+    <form method="post" action="<?= e(url($action)) ?>" enctype="multipart/form-data" class="appt-confirm-pay-form sec-room-form<?= $cardPilot ? ' appt-pilot-final' : '' ?>" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:end;margin:0;flex-basis:100%">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="confirm_payment">
       <input type="hidden" name="appointment_id" value="<?= e($id) ?>">
       <input type="hidden" name="next" value="<?= e($next) ?>">
+      <?php if ($cardPilot && ($online || !empty($row['room_no']))): ?>
+        <input type="hidden" name="room_no" value="<?= e((string) ($row['room_no'] ?? '')) ?>">
+      <?php else: ?>
       <fieldset style="flex:1 1 12rem;min-inline-size:0;margin:0;padding:0;border:0">
         <legend class="label" style="padding:0;font-size:.75rem">اتاق جلسه<?= $online ? ' (اختیاری)' : ' (الزامی)' ?></legend>
         <div class="sec-room-picks" style="margin:0;min-height:2.75rem;align-items:center">
@@ -1123,6 +1127,7 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
           <?php endforeach; ?>
         </div>
       </fieldset>
+      <?php endif; ?>
       <label style="flex:1 1 12rem;min-width:0;margin:0">
         <span class="label" style="font-size:.75rem">یادداشت منشی</span>
         <textarea class="input" name="note" rows="1" style="display:block;width:100%;height:2.75rem;min-height:2.75rem;box-sizing:border-box;resize:none" placeholder="مثلاً کارت‌به‌کارت شد، یا پرداخت نقدی در کلینیک"><?= e(trim((string) ($row['staff_payment_note'] ?? ''))) ?></textarea>

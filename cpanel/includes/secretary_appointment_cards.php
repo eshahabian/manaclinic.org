@@ -118,11 +118,15 @@ $appointmentDoneView = !empty($appointmentDoneView);
         <?php endif; ?>
         <?php if ($oneEdit): ?></div></details><?php endif; ?>
         <?php endif; ?>
-        <div class="appt-card-actions">
+        <?php $pilotActions = appointment_is_card_receipt_pilot($a) && $openHold; ?>
+        <div class="appt-card-actions<?= $pilotActions ? ' appt-pilot-actions' : '' ?>">
+          <?php if ($pilotActions): ?><div class="appt-pilot-reject"><?php endif; ?>
           <?php if (!$appointmentDoneView && $openHold && function_exists('appointment_hold_reject_form_html')): ?>
             <?= appointment_hold_reject_form_html($a, $deskNext) ?>
           <?php endif; ?>
+          <?php if ($pilotActions): ?></div><div class="appt-pilot-receipt"><?php endif; ?>
           <?= staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay, $receiptNext, !$appointmentDoneView && !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID') ?>
+          <?php if ($pilotActions): ?></div><?php endif; ?>
           <?php if (appointment_staff_can_record_settled_usd($a)): ?>
             <form method="post" action="<?= e(url('/secretary/appointments')) ?>">
               <?= csrf_field() ?>
@@ -135,12 +139,14 @@ $appointmentDoneView = !empty($appointmentDoneView);
           <?php if (!$appointmentDoneView && $canConfirmPay && function_exists('appointment_staff_mark_paid_form_html')): ?>
             <?= appointment_staff_mark_paid_form_html($a, $deskNext) ?>
           <?php endif; ?>
+          <?php if ($pilotActions): ?><details class="appt-pilot-other"><summary>گزینه‌های لغو و حذف</summary><?php endif; ?>
           <?php if ((string) ($a['status'] ?? '') !== 'COMPLETED'): ?>
             <?= secretary_patient_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), $deskNext) ?>
           <?php endif; ?>
           <?php if (!$appointmentDoneView): ?>
             <?= admin_appointment_delete_form((string) ($a['id'] ?? ''), $deskNext) ?>
           <?php endif; ?>
+          <?php if ($pilotActions): ?></details><?php endif; ?>
         </div>
       </div>
     <?php endforeach; ?>
