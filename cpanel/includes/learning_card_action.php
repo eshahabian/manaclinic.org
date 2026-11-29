@@ -5,8 +5,8 @@ function mana_learning_card_action(array $lesson, string $label): string
 {
     $image = $lesson['image'] ?? null;
     $thumbnail = $image
-        ? '<img src="' . e(url($image)) . '" alt="" width="72" height="48" loading="lazy" decoding="async">'
+        ? '<span class="learning-card-thumbnail"><img src="' . e(url($image)) . '" alt="" width="144" height="96" loading="lazy" decoding="async"></span>'
         : '';
-    return '<span class="learning-link learning-card-action' . ($image ? ' learning-card-action-with-image' : '') . '">'
-        . $thumbnail . e($label) . '</span>';
+    return '<span class="learning-card-action' . ($image ? ' learning-card-action-with-image' : '') . '">'
+        . $thumbnail . '<span class="learning-link">' . e($label) . '</span></span>';
 }

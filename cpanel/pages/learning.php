@@ -14,7 +14,7 @@ if ($seriesSlug !== null && $series === null) {
 $pageTitle = $series['title'] ?? 'یادگیری با مانا';
 $pageDescription = $series['description'] ?? 'آرشیو مجموعه‌های آموزشی مانا؛ درس‌های هفتگی Couples Therapy، شناخت طرح‌واره‌ها و آموزش‌های دیگر، به تفکیک مجموعه، فصل و قسمت.';
 $pageCanonical = url('/learn' . ($seriesSlug !== null ? '/' . $seriesSlug : ''));
-$pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261129cards">';
+$pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261129thumbs">';
 $learningViewCounts = $series !== null ? mana_learning_views($pdo, current_user()) : null;
 $allLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series) : [];
 $latestLesson = $allLessons[array_key_last($allLessons)] ?? null;
