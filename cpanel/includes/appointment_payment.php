@@ -114,7 +114,8 @@ function staff_confirm_appointment_payment(
     array $file = [],
     string $note = '',
     int $roomNo = 0,
-    bool $recordPayment = true
+    bool $recordPayment = true,
+    bool $whatsappReceiptReviewed = false
 ): array {
     require_once __DIR__ . '/appointment_session.php';
     require_once __DIR__ . '/wallet.php';
@@ -148,9 +149,11 @@ function staff_confirm_appointment_payment(
             throw new RuntimeException('مهلت تأیید پرداخت این رزرو موقت به پایان رسیده است.');
         }
         if ($recordPayment && appointment_is_card_receipt_pilot($row)
-            && (($actor['role'] ?? '') !== 'SECRETARY' || $holdStatus !== 'PENDING_PAYMENT' || trim((string) ($row['receipt_path'] ?? '')) === ''
+            && (($actor['role'] ?? '') !== 'SECRETARY' || $holdStatus !== 'PENDING_PAYMENT'
+                || strtotime((string) $row['starts_at']) <= time()
+                || (trim((string) ($row['receipt_path'] ?? '')) === '' && !$whatsappReceiptReviewed)
                 || (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE))) {
-            throw new RuntimeException('ابتدا درخواست را تأیید کنید و منتظر بارگذاری فیش توسط مراجع بمانید.');
+            throw new RuntimeException('ابتدا درخواست را تأیید و سپس رسید پنل یا واتساپ را بررسی کنید.');
         }
         $roomNo = appointment_assert_room_choice($pdo, $row, $roomNo > 0 ? $roomNo : (int) ($row['room_no'] ?? 0));
         $alreadyPaid = (string) ($row['pay_status'] ?? '') === 'PAID';
@@ -165,7 +168,8 @@ function staff_confirm_appointment_payment(
         $paymentId = (string) $row['payment_id'];
         $staffUserId = (string) ($actor['id'] ?? '');
         $hasFile = (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
-        $hasReceipt = $hasFile || trim((string) ($row['receipt_path'] ?? '')) !== '';
+        $hasReceipt = $hasFile || trim((string) ($row['receipt_path'] ?? '')) !== ''
+            || (appointment_is_card_receipt_pilot($row) && $whatsappReceiptReviewed);
         $receiptPaused = function_exists('receipt_upload_paused') && receipt_upload_paused();
         if (!$alreadyPaid && !$hasReceipt && !$receiptPaused && !(isset($row['amount_usd']) || isset($row['amount_gbp']))) {
             throw new RuntimeException('برای تأیید پرداخت شده، فیش بانکی را بارگذاری کنید.');
@@ -206,6 +210,9 @@ function staff_confirm_appointment_payment(
         }
 
         $note = trim($note);
+        if (appointment_is_card_receipt_pilot($row) && $whatsappReceiptReviewed && empty($row['receipt_path'])) {
+            $note = trim("رسید واتساپ توسط منشی بررسی شد.\n" . $note);
+        }
         if ($note !== '') {
             $pdo->prepare("
               UPDATE appointments
@@ -461,7 +468,7 @@ function appointment_awaiting_secretary_approval(array $row): bool
  * منشی درخواست رزرو سایت را تأیید می‌کند تا مراجع بتواند پرداخت کند.
  * @return array{appointment_id:string,patient_name:string,starts_at:string,card_pilot:bool,sms_status:?string,sms_error:?string}
  */
-function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, array $actor): array
+function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, array $actor, int $roomNo = 0): array
 {
     if (function_exists('ensure_appointment_approval_status')) {
         ensure_appointment_approval_status($pdo);
@@ -505,6 +512,9 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
         if (($actor['role'] ?? '') !== 'SECRETARY' || !user_uses_card_receipt_pilot($row)) {
             throw new RuntimeException('این درخواست آزمایشی فقط توسط منشی قابل تأیید است.');
         }
+        if (strtotime((string) $row['starts_at']) <= time()) {
+            throw new RuntimeException('زمان این نوبت گذشته است.');
+        }
         if (sms_iran_mobile((string) $row['patient_phone']) === null) {
             throw new RuntimeException('شماره موبایل ایرانی معتبر برای مراجع ثبت کنید.');
         }
@@ -512,6 +522,8 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
             throw new RuntimeException('مبلغ جلسه در پنل این درمانگر ثبت نشده است.');
         }
         ensure_outreach_schema($pdo);
+        require_once __DIR__ . '/appointment_session.php';
+        appointment_ensure_room_schema($pdo);
         $pdo->beginTransaction();
     }
     try {
@@ -523,7 +535,7 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
               SET status='PENDING_PAYMENT',
                   reviewed_at=NOW(),
                   requested_at=COALESCE(requested_at, created_at),
-                  scheduled_hold=0
+                  scheduled_hold=1
               WHERE id=? AND status='PENDING_APPROVAL' AND starts_at>NOW()
             ");
             $updated->execute([$appointmentId]);
@@ -541,6 +553,8 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
             throw new RuntimeException('تأیید درخواست انجام نشد.');
         }
         if ($cardPilot) {
+            $roomNo = appointment_assert_room_choice($pdo, $row, $roomNo ?: (int) ($row['room_no'] ?? 0));
+            appointment_save_room($pdo, $actor, $row, $roomNo);
             $smsKey = 'appointment-card-pilot:pay:' . $appointmentId . ':' . date('YmdHis');
             $queued = sms_queue_extended(
                 $pdo,
@@ -568,7 +582,10 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
         try {
             $smsReady = sms_connection_ready($pdo);
             if ($smsReady) {
-                sms_dispatch_pending($pdo, 1, $smsKey);
+                sms_send_immediate(
+                    $pdo, (string) $row['patient_phone'], appointment_card_pilot_sms_body($row),
+                    'appointment_card_pilot', $smsKey, (string) $row['starts_at']
+                );
             }
             $sms = $pdo->prepare('SELECT status,last_error FROM sms_outbox WHERE dedup_key=? LIMIT 1');
             $sms->execute([hash('sha256', $smsKey)]);
@@ -598,8 +615,8 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
     notify_user(
         $pdo,
         (string) ($row['patient_user_id'] ?? ''),
-        $cardPilot ? 'پیامک واریز ارسال شد' : 'درخواست نوبت در حال بررسی است',
-        $cardPilot ? "درخواست نوبت {$when} پذیرفته شد. پیامک واریز می‌آید؛ فیش را در «نوبت‌های من» بارگذاری کنید. نوبت بعد از تأیید نهایی منشی رزرو می‌شود."
+        $cardPilot && $smsStatus === 'SENT' ? 'پیامک واریز ارسال شد' : 'درخواست نوبت در حال بررسی است',
+        $cardPilot ? "درخواست نوبت {$when} پذیرفته شد. پس از دریافت پیامک واریز، رسید را در «نوبت‌های من» یا واتساپ برای منشی بفرستید. نوبت با تأیید نهایی منشی قطعی می‌شود."
             : "درخواست نوبت {$when} بدون پرداخت آنلاین پذیرفته شد و در حال بررسی است. تا تأیید پرداخت توسط منشی، رزرو نهایی نمی‌شود.",
         therapy_self_appointments_path_for_id($pdo, (string) ($row['patient_user_id'] ?? '')),
         'appointment',
@@ -1029,6 +1046,9 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
     }
     $id = (string) ($row['id'] ?? '');
     $cardPilot = appointment_is_card_receipt_pilot($row);
+    if (!function_exists('secretary_room_choice_list')) {
+        require_once __DIR__ . '/secretary_week_grid.php';
+    }
     if ($cardPilot) {
         if ((current_user()['role'] ?? '') !== 'SECRETARY') {
             return '';
@@ -1042,14 +1062,22 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
               <input type="hidden" name="action" value="approve_booking">
               <input type="hidden" name="appointment_id" value="<?= e($id) ?>">
               <input type="hidden" name="next" value="<?= e($next) ?>">
+              <label>اتاق جلسه
+                <select class="input" name="room_no" <?= appointment_is_online_mode($row) ? '' : 'required' ?>>
+                  <option value="">انتخاب اتاق</option>
+                  <?php foreach (secretary_room_choice_list() as $choice): ?>
+                    <option value="<?= e($choice['value']) ?>"<?= (string) ($row['room_no'] ?? '') === $choice['value'] ? ' selected' : '' ?>><?= e($choice['label']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
               <button type="submit" class="btn btn-primary btn-sm">تأیید اولیه</button>
             </form>
             <p class="muted">با تأیید اولیه پیامک واریز می‌رود. نوبت هنوز رزرو نمی‌شود.</p>
             <?php
-            return (string) ob_get_clean();
+            $pilotApproval = (string) ob_get_clean();
         }
-        if (!appointment_payment_awaiting_receipt_review($row)) {
-            return '';
+        if ($pilotStatus !== 'PENDING_PAYMENT') {
+            return $pilotApproval ?? '';
         }
     }
     $fee = (int) ($row['amount'] ?? 0);
@@ -1062,10 +1090,8 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
         && trim((string) ($row['receipt_path'] ?? '')) === ''
         && (!function_exists('receipt_upload_paused') || !receipt_upload_paused());
     $online = function_exists('appointment_is_online_mode') && appointment_is_online_mode($row);
-    if (!function_exists('secretary_room_choice_list')) {
-        require_once __DIR__ . '/secretary_week_grid.php';
-    }
     ob_start();
+    echo $pilotApproval ?? '';
     ?>
     <form method="post" action="<?= e(url($action)) ?>" enctype="multipart/form-data" class="appt-confirm-pay-form sec-room-form" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:end;margin:0;flex-basis:100%">
       <?= csrf_field() ?>
@@ -1094,14 +1120,16 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
         <span class="label" style="font-size:.75rem">یادداشت منشی</span>
         <textarea class="input" name="note" rows="1" style="display:block;width:100%;height:2.75rem;min-height:2.75rem;box-sizing:border-box;resize:none" placeholder="مثلاً کارت‌به‌کارت شد، یا پرداخت نقدی در کلینیک"><?= e(trim((string) ($row['staff_payment_note'] ?? ''))) ?></textarea>
       </label>
-      <?php if ($receiptRequired): ?>
+      <?php if ($cardPilot && empty($row['receipt_path'])): ?>
+      <label><input type="checkbox" name="whatsapp_receipt_reviewed" value="1" required> رسید واتساپ را بررسی کردم</label>
+      <?php elseif ($receiptRequired): ?>
       <label class="btn btn-outline btn-sm staff-receipt-pick" title="برای پرداخت شده لازم است">
         فیش بانکی
         <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf">
       </label>
       <?php endif; ?>
       <?php if (!$calendar || ($row['status'] ?? '') !== 'CONFIRMED' || ($row['pay_status'] ?? '') !== 'PAID'): ?>
-        <button type="submit" class="btn btn-primary btn-sm" name="pay_choice" value="paid"<?= $receiptRequired ? ' onclick="var f=this.form.querySelector(&quot;input[name=receipt]&quot;); if(!f||!f.value){ alert(&quot;فیش بانکی را در همین فرم انتخاب کنید.&quot;); return false; }"' : '' ?>><?= $cardPilot ? 'تأیید نهایی' : 'تایید اولیه برای پرداخت' ?></button>
+        <button type="submit" class="btn btn-primary btn-sm" name="pay_choice" value="paid"<?= !$cardPilot && $receiptRequired ? ' onclick="var f=this.form.querySelector(&quot;input[name=receipt]&quot;); if(!f||!f.value){ alert(&quot;فیش بانکی را در همین فرم انتخاب کنید.&quot;); return false; }"' : '' ?>><?= $cardPilot ? 'تأیید نهایی' : 'تایید اولیه برای پرداخت' ?></button>
       <?php endif; ?>
       <?php if (!$cardPilot && $calendar): ?>
         <button type="submit" class="btn btn-outline btn-sm" name="pay_choice" value="save_details"><?= ($row['pay_status'] ?? '') === 'PAID' ? 'ذخیره اتاق و یادداشت' : 'پرداخت نشد' ?></button>

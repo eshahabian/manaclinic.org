@@ -37,7 +37,7 @@ if ($action === 'set_session_mode') {
 if ($action === 'approve_booking') {
     $appointmentId = trim((string) post('appointment_id'));
     try {
-        $result = staff_approve_appointment_booking($pdo, $appointmentId, $user);
+        $result = staff_approve_appointment_booking($pdo, $appointmentId, $user, appointment_parse_room_choice(post('room_no')));
         if (!str_contains($next, 'tab=')) {
             $next .= (str_contains($next, '?') ? '&' : '?') . (!empty($result['card_pilot']) ? 'tab=reservations' : 'tab=upcoming');
         }
@@ -168,7 +168,7 @@ if ($action === 'confirm_payment') {
                 ? ('وقت «' . (string) $result['patient_name'] . '» رزرو شد و پرداخت‌نشده ماند.')
                 : ('وقت «' . (string) $result['patient_name'] . '» رزرو شد و ' . format_price((int) $result['amount']) . ' از کیف پولش کسر شد.');
         } else {
-            $result = staff_confirm_appointment_payment($pdo, $appointmentId, $user, $_FILES['receipt'] ?? [], (string) post('note'), $roomNo);
+            $result = staff_confirm_appointment_payment($pdo, $appointmentId, $user, $_FILES['receipt'] ?? [], (string) post('note'), $roomNo, true, post('whatsapp_receipt_reviewed') === '1');
             $flash = 'پرداخت «' . (string) $result['patient_name'] . '» ثبت شد و وقت رزرو گردید.';
         }
         $next = preg_replace('/([?&]tab=)(?:reservations|reserved)(?=&|#|$)/', '${1}upcoming', $next) ?? $next;
