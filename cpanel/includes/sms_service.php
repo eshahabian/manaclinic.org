@@ -980,8 +980,6 @@ function appointment_card_pilot_sms_body(array $row): string
     $lines[] = 'شماره کارت';
     $lines[] = '5041721059902990';
     $lines[] = 'به نام الهه علائیان';
-    $lines[] = '';
-    $lines[] = 'لطفاً تصویر رسید و شماره پیگیری را در «نوبت‌های من» بارگذاری کنید یا در واتساپ برای منشی بفرستید.';
 
     return implode("\n", $lines);
 }
