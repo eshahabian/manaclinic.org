@@ -129,7 +129,6 @@ ob_start();
           $bookKey = (string) ($p['book_id'] ?? $p['id'] ?? '');
           $walletAttr = array_key_exists($bookKey, $walletMap) ? (string) (int) $walletMap[$bookKey] : '';
           [$feeResidence, $feeAmount] = patient_fee_booking_details($p);
-          $feeConfirmation = patient_fee_booking_confirmation($p, (string) $p['id']);
           $inactive = function_exists('secretary_patient_is_inactive') && secretary_patient_is_inactive($p);
           $needsSetup = !$inactive && function_exists('secretary_patient_needs_setup') && secretary_patient_needs_setup($p);
           if ($inactive) {
@@ -138,7 +137,7 @@ ob_start();
               $label .= ' — تکمیل پروفایل لازم است';
           }
         ?>
-        <option value="<?= e((string) ($p['book_id'] ?? $p['id'])) ?>" data-search="<?= e($searchBits) ?>" data-referral="<?= e($savedReferral) ?>" data-needs-setup="<?= $needsSetup ? '1' : '0' ?>" data-inactive="<?= $inactive ? '1' : '0' ?>" data-muted="<?= $inactive ? '1' : '0' ?>" data-phone="<?= e($phone) ?>" data-doctor="<?= e((string) ($p['preferred_doctor_id'] ?? '')) ?>" data-wallet="<?= e($walletAttr) ?>" data-fee-confirmation="<?= e($feeConfirmation) ?>" data-fee-residence="<?= e($feeResidence) ?>" data-fee-amount="<?= e($feeAmount) ?>"><?= e($label) ?></option>
+        <option value="<?= e((string) ($p['book_id'] ?? $p['id'])) ?>" data-search="<?= e($searchBits) ?>" data-referral="<?= e($savedReferral) ?>" data-needs-setup="<?= $needsSetup ? '1' : '0' ?>" data-inactive="<?= $inactive ? '1' : '0' ?>" data-muted="<?= $inactive ? '1' : '0' ?>" data-phone="<?= e($phone) ?>" data-doctor="<?= e((string) ($p['preferred_doctor_id'] ?? '')) ?>" data-wallet="<?= e($walletAttr) ?>" data-fee-residence="<?= e($feeResidence) ?>" data-fee-amount="<?= e($feeAmount) ?>"><?= e($label) ?></option>
       <?php endforeach; ?>
     </select>
     <p class="muted" style="margin:.35rem 0 0;font-size:.8rem">در باکس بالا نام یا شماره موبایل را تایپ کنید.</p>
@@ -146,8 +145,8 @@ ob_start();
       <?php require __DIR__ . '/../../includes/secretary_visit_fee_fields.php'; ?>
     </fieldset>
     <label id="sec-visit-fee-check" hidden>
-      <input type="checkbox" name="fee_confirmation" disabled required autocomplete="off">
-      <span></span>
+      <input type="checkbox" name="fee_confirmation" value="1" disabled required autocomplete="off">
+      <span>محل اقامت و مبلغ ویزیت این نوبت را تأیید می‌کنم.</span>
     </label>
     <div id="legacy-patient-setup" class="panel" hidden style="margin-top:.75rem;background:#fff8e8;border-color:#e6c56a">
       <p style="margin:0 0 .7rem;font-weight:700">این کاربر قدیمی و غیرفعال است یا پروفایل کامل ندارد. تا فعال نشود و این موارد پر نشود، نوبت ثبت نمی‌شود.</p>
@@ -433,16 +432,13 @@ $secretaryBookScripts = '
   function syncVisitFee() {
     var opt = patientEl.options[patientEl.selectedIndex];
     var selected = opt && opt.value && !selectedPatientInactive();
-    var confirmation = selected ? opt.getAttribute("data-fee-confirmation") : "";
     feeFields.hidden = feeFields.disabled = !selected;
     feeResidence.value = selected ? opt.getAttribute("data-fee-residence") : "";
     previousFeeCurrency = visitFeeCurrency();
     feeAmount.value = selected ? opt.getAttribute("data-fee-amount") : "";
     window.manaRefreshMoney(feeAmount);
-    feeCheck.hidden = feeConfirmation.disabled = !confirmation;
+    feeCheck.hidden = feeConfirmation.disabled = !selected;
     feeConfirmation.checked = false;
-    feeConfirmation.value = confirmation || "";
-    feeCheck.querySelector("span").textContent = "محل اقامت و مبلغ ویزیت این نوبت را تأیید می‌کنم.";
   }
   function visitFeeCurrency() {
     if (feeResidence.value === "abroad") return "usd";

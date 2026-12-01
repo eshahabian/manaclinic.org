@@ -43,19 +43,17 @@ if ($action === 'approve_booking') {
         }
         if (empty($result['card_pilot'])) {
             flash_set('success', 'درخواست «' . (string) $result['patient_name'] . '» بدون پرداخت پذیرفته شد و در حال بررسی ماند. با «پرداخت شده» رزرو می‌شود.');
+        } elseif ($result['sms_status'] === 'SENT') {
+            flash_set('success', 'پیامک واریز ارسال شد. نوبت هنوز رزرو نشده؛ بعد از فیش، تأیید نهایی را بزنید.');
         } else {
-            $status = $result['sms_status'];
-            $detail = match ($status) {
-                'SENT' => 'وب‌وان پیامک واریز را پذیرفت.',
+            $detail = match ($result['sms_status']) {
                 'PENDING', 'PROCESSING' => 'پیامک هنوز در صف داخلی سایت است.',
                 'FAILED', 'SKIPPED' => 'پیامک ارسال نشد.',
                 default => 'نتیجهٔ ارسال پیامک نامشخص است.',
             };
             $reason = trim((string) $result['sms_error']);
-            $lead = $status === 'SENT'
-                ? 'پیامک واریز ارسال شد. نوبت هنوز رزرو نشده؛ بعد از فیش، تأیید نهایی را بزنید.'
-                : 'پیامک واریز ارسال نشد. نوبت هنوز رزرو نشده و دکمه تأیید اولیه سر جایش می‌ماند.';
-            flash_set($status === 'SENT' ? 'success' : 'error', $lead . ' ' . $detail . ($reason !== '' ? ' ' . $reason : ''));
+            $lead = 'پیامک واریز ارسال نشد. نوبت هنوز رزرو نشده و دکمه تأیید اولیه سر جایش می‌ماند.';
+            flash_set('error', $lead . ' ' . $detail . ($reason !== '' ? ' ' . $reason : ''));
         }
     } catch (Throwable $e) {
         flash_set('error', $e->getMessage());

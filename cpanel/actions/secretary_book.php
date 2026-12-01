@@ -134,7 +134,7 @@ if ($walletPaused) {
 }
 $feeRow = patient_fee_load($pdo, $patientId);
 $savedFeeConfirmation = patient_fee_booking_confirmation($feeRow, $patientId);
-if ($savedFeeConfirmation !== '' && !hash_equals($savedFeeConfirmation, post('fee_confirmation'))) {
+if (post('fee_confirmation') !== '1') {
     flash_set('error', 'محل اقامت و مبلغ ویزیت را تأیید کنید.');
     $bookRedirect('/secretary/appointments?tab=new');
 }
