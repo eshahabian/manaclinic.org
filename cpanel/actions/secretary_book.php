@@ -134,8 +134,13 @@ if ($walletPaused) {
 }
 $feeRow = patient_fee_load($pdo, $patientId);
 $savedFeeConfirmation = patient_fee_booking_confirmation($feeRow, $patientId);
-if (post('fee_confirmation') !== '1') {
-    flash_set('error', 'محل اقامت و مبلغ ویزیت را تأیید کنید.');
+$submittedFeeConfirmation = post('fee_confirmation');
+// An already-open booking form can still submit the previous checkbox value.
+if ($submittedFeeConfirmation !== '1'
+    && ($savedFeeConfirmation === '' || !hash_equals($savedFeeConfirmation, $submittedFeeConfirmation))) {
+    flash_set('error', $submittedFeeConfirmation === ''
+        ? 'تیک تأیید محل اقامت و مبلغ ویزیت این نوبت را بزنید.'
+        : 'فرم ثبت نوبت به‌روز نیست. صفحه را تازه‌سازی کنید و دوباره تأیید کنید.');
     $bookRedirect('/secretary/appointments?tab=new');
 }
 $feeResidence = post('fee_residence');
