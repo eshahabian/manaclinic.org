@@ -110,7 +110,8 @@ if (!function_exists('patient_fee_resolve_toman')) {
 $fee = patient_fee_load($pdo, (string) $user['id']);
 $amountUsd = patient_fee_resolve_usd($fee);
 $amountGbp = patient_fee_resolve_gbp($fee);
-$amount = $amountUsd === null && $amountGbp === null ? patient_fee_resolve_toman($fee, $amount) : 0;
+$amountEur = patient_fee_resolve_eur($fee);
+$amount = $amountUsd === null && $amountGbp === null && $amountEur === null ? patient_fee_resolve_toman($fee, $amount) : 0;
 
 ensure_appointment_session_schema($pdo);
 require_once __DIR__ . '/../includes/wallet.php';
@@ -154,8 +155,8 @@ try {
         $rowPayId = $index === 0 ? $paymentId : cuid();
         $pdo->prepare('INSERT INTO appointments (id,doctor_id,patient_id,starts_at,ends_at,status,notes,session_mode,created_by_user_id,requested_at,scheduled_hold) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?)')
             ->execute([$rowId, $doctorId, $user['id'], $sessionStart, $sessionEnd, $cardPilot ? 'PENDING_APPROVAL' : 'PENDING_PAYMENT', null, $sessionMode, (string) $user['id'], (int) $scheduledHold]);
-        $pdo->prepare('INSERT INTO payments (id,appointment_id,amount,amount_usd,amount_gbp,status,ref_id) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$rowPayId, $rowId, $amount, $amountUsd, $amountGbp, 'PENDING', $cardPilot ? 'CARD_PILOT' : 'LATER']);
+        $pdo->prepare('INSERT INTO payments (id,appointment_id,amount,amount_usd,amount_gbp,amount_eur,status,ref_id) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$rowPayId, $rowId, $amount, $amountUsd, $amountGbp, $amountEur, 'PENDING', $cardPilot ? 'CARD_PILOT' : 'LATER']);
         if ($amount > 0 && !$cardPilot) {
             wallet_charge_visit(
                 $pdo,

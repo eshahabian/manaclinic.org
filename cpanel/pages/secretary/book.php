@@ -301,7 +301,7 @@ $secretaryBookFormHtml = ob_get_clean();
 
 $secretaryBookScripts = '
 <script src="' . e(url('/assets/js/secretary-validation.js')) . '?v=20261128"></script>
-<script src="' . e(url('/assets/js/money-words.js')) . '?v=20261128words"></script>
+<script src="' . e(url('/assets/js/money-words.js')) . '?v=20261203eur"></script>
 <script src="' . e(url('/assets/js/search-select.js')) . '?v=20261013pat"></script>
 <script src="/assets/vendor/jalali/jalaali.min.js"></script>
 <script src="/assets/vendor/jalali/jalalidatepicker.min.js"></script>
@@ -443,6 +443,7 @@ $secretaryBookScripts = '
   function visitFeeCurrency() {
     if (feeResidence.value === "abroad") return "usd";
     if (feeResidence.value === "abroad_gbp") return "gbp";
+    if (feeResidence.value === "abroad_eur") return "eur";
     return "toman";
   }
   function visitFeeIsForeignCurrency() {

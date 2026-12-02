@@ -170,7 +170,7 @@ if ($referral !== null && !user_referral_save($pdo, $userId, $referral)) {
 
 patient_fee_ensure_schema($pdo);
 $feeUpdate = $feeValues === null ? '' : ',
-      custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?';
+      custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=?';
 try {
     user_phone_write($pdo, $phone, $userId, fn ($phone) =>
         $pdo->prepare('UPDATE users SET preferred_doctor_id=?, phone=?' . $feeUpdate . ' WHERE id=?')

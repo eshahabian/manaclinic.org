@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/staff_desk.php';
+require_once __DIR__ . '/patient_fee.php';
 
 function appointment_is_card_receipt_pilot(array $row): bool
 {
@@ -126,7 +127,7 @@ function staff_confirm_appointment_payment(
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare("
-          SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.receipt_path, p.amount, p.amount_usd, p.amount_gbp, p.ref_id,
+          SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.receipt_path, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur, p.ref_id,
                  pu.name AS patient_name, pu.id AS patient_user_id
           FROM appointments a
           JOIN payments p ON p.appointment_id = a.id
@@ -169,7 +170,7 @@ function staff_confirm_appointment_payment(
         $hasFile = (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE);
         $hasReceipt = $hasFile || trim((string) ($row['receipt_path'] ?? '')) !== '';
         $receiptPaused = function_exists('receipt_upload_paused') && receipt_upload_paused();
-        if (!$alreadyPaid && !$hasReceipt && !$receiptPaused && !(isset($row['amount_usd']) || isset($row['amount_gbp']))) {
+        if (!$alreadyPaid && !$hasReceipt && !$receiptPaused && !(payment_has_foreign_amount($row))) {
             throw new RuntimeException('برای تأیید پرداخت شده، فیش بانکی را بارگذاری کنید.');
         }
 
@@ -301,7 +302,7 @@ function staff_confirm_appointment_unpaid(
     ensure_wallet_schema($pdo);
 
     $stmt = $pdo->prepare("
-      SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.amount, p.amount_usd, p.amount_gbp, p.ref_id,
+      SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur, p.ref_id,
              pu.name AS patient_name, pu.id AS patient_user_id,
              dp.session_price
       FROM appointments a
@@ -328,7 +329,7 @@ function staff_confirm_appointment_unpaid(
     }
 
     $amount = (int) ($row['amount'] ?? 0);
-    if ($amount <= 0 && !(isset($row['amount_usd']) || isset($row['amount_gbp']))) {
+    if ($amount <= 0 && !(payment_has_foreign_amount($row))) {
         $amount = (int) ($row['session_price'] ?? 0);
         if (!function_exists('patient_fee_resolve_toman')) {
             require_once __DIR__ . '/patient_fee.php';
@@ -338,7 +339,7 @@ function staff_confirm_appointment_unpaid(
             $amount = patient_fee_resolve_toman(patient_fee_load($pdo, $patientUserIdForFee), $amount);
         }
     }
-    if ($amount <= 0 && !(isset($row['amount_usd']) || isset($row['amount_gbp']))) {
+    if ($amount <= 0 && !(payment_has_foreign_amount($row))) {
         throw new RuntimeException('حق مشاوره این درمانگر مشخص نیست.');
     }
 
@@ -348,7 +349,7 @@ function staff_confirm_appointment_unpaid(
     $staffUserId = (string) ($actor['id'] ?? '');
     $note = trim($note);
     $paymentId = (string) $row['payment_id'];
-    $walletPaused = (isset($row['amount_usd']) || isset($row['amount_gbp'])) || (function_exists('patient_wallet_paused') && patient_wallet_paused());
+    $walletPaused = (payment_has_foreign_amount($row)) || (function_exists('patient_wallet_paused') && patient_wallet_paused());
     if (!$walletPaused) {
         ensure_wallet($pdo, $patientUserId);
     }
@@ -451,6 +452,7 @@ function staff_confirm_appointment_unpaid(
         'balance_after' => $balanceAfter,
         'amount_usd' => $row['amount_usd'],
         'amount_gbp' => $row['amount_gbp'],
+        'amount_eur' => $row['amount_eur'],
     ];
 }
 
@@ -471,7 +473,7 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
 
     $stmt = $pdo->prepare("
       SELECT a.*, pu.name AS patient_name, pu.id AS patient_user_id, pu.phone AS patient_phone,
-             pu.username, p.ref_id, p.amount, p.amount_usd, p.amount_gbp,
+             pu.username, p.ref_id, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur,
              du.name AS doctor_name, dp.session_price, p.receipt_path
       FROM appointments a
       JOIN users pu ON pu.id = a.patient_id
@@ -821,7 +823,7 @@ function appointment_staff_can_mark_paid(array $row): bool
 
 function appointment_staff_can_record_settled_usd(array $row): bool
 {
-    return (isset($row['amount_usd']) || isset($row['amount_gbp']))
+    return (payment_has_foreign_amount($row))
         && ($row['pay_status'] ?? '') === 'PENDING'
         && in_array($row['status'] ?? '', ['CONFIRMED', 'COMPLETED'], true);
 }
@@ -849,7 +851,7 @@ function staff_confirm_receipt_payment(PDO $pdo, string $paymentId, array $actor
         require_once __DIR__ . '/wallet.php';
     }
     $stmt = $pdo->prepare("
-      SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.receipt_path, p.amount, p.amount_usd, p.amount_gbp,
+      SELECT a.*, p.id AS payment_id, p.status AS pay_status, p.receipt_path, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur,
              pu.name AS patient_name, pu.id AS patient_user_id
       FROM payments p
       JOIN appointments a ON a.id = p.appointment_id
@@ -866,7 +868,7 @@ function staff_confirm_receipt_payment(PDO $pdo, string $paymentId, array $actor
         $stmt = $pdo->prepare("
           UPDATE payments p JOIN appointments a ON a.id=p.appointment_id
           SET p.status='PAID', p.ref_id='SECRETARY', p.recorded_by_user_id=?
-          WHERE p.id=? AND p.status='PENDING' AND (p.amount_usd IS NOT NULL OR p.amount_gbp IS NOT NULL)
+          WHERE p.id=? AND p.status='PENDING' AND (p.amount_usd IS NOT NULL OR p.amount_gbp IS NOT NULL OR p.amount_eur IS NOT NULL)
             AND a.status IN ('CONFIRMED','COMPLETED')
         ");
         $stmt->execute([(string) ($actor['id'] ?? ''), $paymentId]);
@@ -877,7 +879,7 @@ function staff_confirm_receipt_payment(PDO $pdo, string $paymentId, array $actor
             staff_log_action($pdo, (string) ($actor['id'] ?? ''), 'appointment_confirm_payment', 'appointment', (string) $row['id'], (string) $row['patient_name']);
         }
 
-        return ['appointment_id' => (string) $row['id'], 'patient_name' => (string) $row['patient_name'], 'amount_usd' => $row['amount_usd'], 'amount_gbp' => $row['amount_gbp']];
+        return ['appointment_id' => (string) $row['id'], 'patient_name' => (string) $row['patient_name'], 'amount_usd' => $row['amount_usd'], 'amount_gbp' => $row['amount_gbp'], 'amount_eur' => $row['amount_eur']];
     }
     if (in_array((string) ($row['status'] ?? ''), ['CANCELLED', 'COMPLETED'], true)) {
         throw new RuntimeException('این نوبت دیگر قابل تأیید فیش نیست.');
@@ -1104,7 +1106,7 @@ function appointment_staff_mark_paid_form_html(array $row, string $next, string 
     if ($fee <= 0) {
         $fee = (int) ($row['session_price'] ?? 0);
     }
-    $isForeign = (isset($row['amount_usd']) || isset($row['amount_gbp']));
+    $isForeign = (payment_has_foreign_amount($row));
     $receiptRequired = !$isForeign
         && ($row['pay_status'] ?? '') !== 'PAID'
         && trim((string) ($row['receipt_path'] ?? '')) === ''

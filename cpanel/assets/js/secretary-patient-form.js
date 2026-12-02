@@ -96,6 +96,7 @@
     function currency() {
       if (residence.value === "abroad") return "USD";
       if (residence.value === "abroad_gbp") return "GBP";
+      if (residence.value === "abroad_eur") return "EUR";
       return "toman";
     }
     function suggestToman() {

@@ -146,9 +146,9 @@ if ($feeValues === null) {
     flash_set('error', 'محل اقامت و مبلغ معتبر ویزیت را وارد کنید.');
     $bookRedirect('/secretary/appointments?tab=new');
 }
-[, $amount, , $amountUsd, , $amountGbp] = $feeValues;
+[, $amount, , $amountUsd, , $amountGbp, $amountEur] = $feeValues;
 $amount = $amount ?? 0;
-if ($amountUsd !== null || $amountGbp !== null) {
+if ($amountUsd !== null || $amountGbp !== null || $amountEur !== null) {
     $walletPaused = true;
     $payMethod = post('pay_method') === 'paid' ? 'paid' : 'unpaid';
 }
@@ -253,7 +253,7 @@ try {
         throw new RuntimeException('اطلاعات ویزیت تغییر کرده است. اطلاعات فعلی را دوباره بررسی کنید.');
     }
     if ($savedFeeConfirmation === '') {
-        $pdo->prepare('UPDATE users SET custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=? WHERE id=?')
+        $pdo->prepare('UPDATE users SET custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=? WHERE id=?')
             ->execute([...$feeValues, $patientId]);
     }
     $receiptPath = null;
@@ -293,8 +293,8 @@ try {
         }
         $pdo->prepare('INSERT INTO appointments (id,doctor_id,patient_id,starts_at,ends_at,status,notes,session_mode,room_no,created_by_user_id,staff_payment_note,scheduled_hold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$rowId, $doctorId, $patientId, $occur['starts'], $occur['ends'], $isPaid ? 'CONFIRMED' : 'PENDING_PAYMENT', $notes, $sessionMode, $roomNo > 0 ? $roomNo : null, $actorId, $payNote, (int) (!$isPaid || $repeatCount > 1)]);
-        $pdo->prepare('INSERT INTO payments (id,appointment_id,amount,amount_usd,amount_gbp,fee_residence,status,ref_id,recorded_by_user_id,receipt_path) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$rowPayId, $rowId, $amount, $amountUsd, $amountGbp, $feeResidence, $payStatus, $payRef, $actorId, $isFirst ? $receiptPath : null]);
+        $pdo->prepare('INSERT INTO payments (id,appointment_id,amount,amount_usd,amount_gbp,amount_eur,fee_residence,status,ref_id,recorded_by_user_id,receipt_path) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$rowPayId, $rowId, $amount, $amountUsd, $amountGbp, $amountEur, $feeResidence, $payStatus, $payRef, $actorId, $isFirst ? $receiptPath : null]);
         if (!$walletPaused && $isFirst && $payMethod === 'wallet') {
             wallet_debit_balance(
                 $pdo,

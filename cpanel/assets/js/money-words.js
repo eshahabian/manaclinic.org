@@ -67,7 +67,7 @@
     }
     function paint(event) {
       var currency = residence ? residence.value : "";
-      var foreign = currency === "abroad" || currency === "abroad_gbp";
+      var foreign = currency === "abroad" || currency === "abroad_gbp" || currency === "abroad_eur";
       var raw = input.value;
       if (foreign && event && raw.indexOf(".") === -1) {
         if (event.data === "," && raw.endsWith(",")) {
@@ -89,7 +89,7 @@
       if (input.value !== next) input.value = next;
       var whole = Number(amount.whole);
       var fraction = Number((amount.fraction || "").padEnd(2, "0"));
-      var unit = currency === "abroad_gbp" ? "پوند" : (foreign ? "دلار" : "تومان");
+      var unit = currency === "abroad_gbp" ? "پوند" : (currency === "abroad_eur" ? "یورو" : (foreign ? "دلار" : "تومان"));
       var subunit = currency === "abroad_gbp" ? "پنس" : "سنت";
       out.textContent = whole < 1e12 ? words(whole) + " " + unit + (fraction ? " و " + words(fraction) + " " + subunit : "") : "";
     }

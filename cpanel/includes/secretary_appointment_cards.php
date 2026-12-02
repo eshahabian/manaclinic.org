@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/user_cleanup.php';
 require_once __DIR__ . '/appointment_cancel.php';
 require_once __DIR__ . '/appointment_payment.php';
+require_once __DIR__ . '/patient_fee.php';
 if (!function_exists('appointment_session_mode_badge_html') && is_file(__DIR__ . '/appointment_session.php')) {
     require_once __DIR__ . '/appointment_session.php';
 }
@@ -73,7 +74,7 @@ $appointmentDoneView = !empty($appointmentDoneView);
               <span class="badge"><?= e($displayStatus) ?></span>
             <?php endif; ?>
             <?php if ($a['amount'] !== null): ?>
-              <div class="appt-pay-status muted"><?= (isset($a['amount_usd']) || isset($a['amount_gbp'])) ? e(appointment_payment_amount_label($a)) . ' · ' : '' ?><?= e(appointment_pay_status_display($a)) ?></div>
+              <div class="appt-pay-status muted"><?= payment_has_foreign_amount($a) ? e(appointment_payment_amount_label($a)) . ' · ' : '' ?><?= e(appointment_pay_status_display($a)) ?></div>
             <?php endif; ?>
           </div>
         </div>
@@ -134,7 +135,8 @@ $appointmentDoneView = !empty($appointmentDoneView);
               <input type="hidden" name="action" value="confirm_receipt">
               <input type="hidden" name="payment_id" value="<?= e((string) $a['payment_id']) ?>">
               <input type="hidden" name="next" value="<?= e($receiptNext) ?>">
-              <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('دریافت مبلغ دلاری تأیید شود؟')">ثبت دریافت مبلغ دلاری</button>
+              <?php $foreignAmountLabel = appointment_payment_amount_label($a); ?>
+              <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm(<?= e(json_encode('دریافت ' . $foreignAmountLabel . ' تأیید شود؟', JSON_UNESCAPED_UNICODE)) ?>);">ثبت دریافت <?= e($foreignAmountLabel) ?></button>
             </form>
           <?php endif; ?>
           <?php if (!$appointmentDoneView && $canConfirmPay && function_exists('appointment_staff_mark_paid_form_html')): ?>

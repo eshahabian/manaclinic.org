@@ -4,6 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../includes/booking_terms.php';
+require_once __DIR__ . '/../includes/patient_fee.php';
 
 $user = current_user();
 if (!$user || !function_exists('user_can_self_book_therapy')) {
@@ -33,7 +34,7 @@ if ($appointmentId === '') {
 }
 
 $stmt = $pdo->prepare("
-  SELECT a.*, p.id AS payment_id, p.amount, p.amount_usd, p.amount_gbp, p.status AS pay_status, p.authority, p.ref_id
+  SELECT a.*, p.id AS payment_id, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur, p.status AS pay_status, p.authority, p.ref_id
   FROM appointments a
   JOIN payments p ON p.appointment_id = a.id
   WHERE a.id = ? AND a.patient_id = ?
@@ -64,7 +65,7 @@ if ($row['status'] !== 'PENDING_PAYMENT' || $row['pay_status'] !== 'PENDING') {
     exit;
 }
 
-if ((isset($row['amount_usd']) || isset($row['amount_gbp']))) {
+if (payment_has_foreign_amount($row)) {
     http_response_code(400);
     echo json_encode(['error' => 'پرداخت ارزی این نوبت با هماهنگی کلینیک ثبت می‌شود.'], JSON_UNESCAPED_UNICODE);
     exit;

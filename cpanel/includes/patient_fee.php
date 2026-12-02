@@ -15,10 +15,12 @@ function patient_fee_ensure_schema(PDO $pdo): void
         'foreign_fee_usd' => "ALTER TABLE users ADD COLUMN foreign_fee_usd DECIMAL(12,2) NULL AFTER foreign_fee_on",
         'fee_abroad_toman' => 'ALTER TABLE users ADD COLUMN fee_abroad_toman TINYINT(1) NOT NULL DEFAULT 0',
         'foreign_fee_gbp' => 'ALTER TABLE users ADD COLUMN foreign_fee_gbp DECIMAL(12,2) NULL',
+        'foreign_fee_eur' => 'ALTER TABLE users ADD COLUMN foreign_fee_eur DECIMAL(12,2) NULL',
     ];
     $paymentColumns = [
         'amount_usd' => 'ALTER TABLE payments ADD COLUMN amount_usd DECIMAL(12,2) NULL',
         'amount_gbp' => 'ALTER TABLE payments ADD COLUMN amount_gbp DECIMAL(12,2) NULL',
+        'amount_eur' => 'ALTER TABLE payments ADD COLUMN amount_eur DECIMAL(12,2) NULL',
         'fee_residence' => 'ALTER TABLE payments ADD COLUMN fee_residence VARCHAR(16) NULL',
     ];
     foreach (['users' => $cols, 'payments' => $paymentColumns] as $table => $columns) {
@@ -50,7 +52,7 @@ function patient_fee_resolve_usd(array $patient): ?string
 
 function appointment_payment_amount_label(array $row): string
 {
-    foreach (['amount_gbp' => 'پوند', 'amount_usd' => 'دلار'] as $column => $unit) {
+    foreach (['amount_eur' => 'یورو', 'amount_gbp' => 'پوند', 'amount_usd' => 'دلار'] as $column => $unit) {
         if (isset($row[$column])) {
             $amount = rtrim(rtrim(number_format((float) $row[$column], 2, '.', ''), '0'), '.');
             return to_fa_digits($amount) . ' ' . $unit;
@@ -138,6 +140,17 @@ function patient_fee_resolve_gbp(array $patient): ?string
     return (int) ($patient['foreign_fee_on'] ?? 0) === 1 && (float) $amount > 0 ? $amount : null;
 }
 
+function patient_fee_resolve_eur(array $patient): ?string
+{
+    $amount = (string) ($patient['foreign_fee_eur'] ?? '');
+    return (int) ($patient['foreign_fee_on'] ?? 0) === 1 && (float) $amount > 0 ? $amount : null;
+}
+
+function payment_has_foreign_amount(array $row): bool
+{
+    return isset($row['amount_usd']) || isset($row['amount_gbp']) || isset($row['amount_eur']);
+}
+
 function patient_fee_options(): array
 {
     return [
@@ -145,6 +158,7 @@ function patient_fee_options(): array
         'abroad_toman' => 'خارج از ایران (تومان)',
         'abroad' => 'خارج از ایران (دلار)',
         'abroad_gbp' => 'خارج از ایران (پوند)',
+        'abroad_eur' => 'خارج از ایران (یورو)',
     ];
 }
 
@@ -163,12 +177,22 @@ function patient_fee_booking_details(array $patient): array
         }
         return ['', ''];
     }
-    $usd = patient_fee_resolve_usd($patient);
-    $gbp = patient_fee_resolve_gbp($patient);
-    if (($usd === null) === ($gbp === null)) {
+    $picked = [];
+    foreach ([
+        'abroad_eur' => patient_fee_resolve_eur($patient),
+        'abroad_gbp' => patient_fee_resolve_gbp($patient),
+        'abroad' => patient_fee_resolve_usd($patient),
+    ] as $residence => $value) {
+        if ($value !== null) {
+            $picked[$residence] = $value;
+        }
+    }
+    if (count($picked) !== 1) {
         return ['', ''];
     }
-    return $gbp !== null ? ['abroad_gbp', $gbp] : ['abroad', $usd];
+    $residence = (string) array_key_first($picked);
+
+    return [$residence, $picked[$residence]];
 }
 
 function patient_fee_booking_confirmation(array $patient, string $patientId): string
@@ -183,9 +207,9 @@ function patient_fee_booking_values(string $residence, string $rawAmount): ?arra
     if (in_array($residence, ['iran', 'abroad_toman'], true) && preg_match('/^(?:[0-9]+|[0-9]{1,3}(?:[,٬][0-9]{3})+)$/uD', $amount)) {
         $toman = patient_fee_parse_toman($amount);
         // Payments and wallet entries use signed INT columns.
-        return $toman > 0 && $toman <= 2147483647 ? [1, $toman, 0, null, (int) ($residence === 'abroad_toman'), null] : null;
+        return $toman > 0 && $toman <= 2147483647 ? [1, $toman, 0, null, (int) ($residence === 'abroad_toman'), null, null] : null;
     }
-    if (in_array($residence, ['abroad', 'abroad_gbp'], true)) {
+    if (in_array($residence, ['abroad', 'abroad_gbp', 'abroad_eur'], true)) {
         if (preg_match('/^(?:[0-9]+|[0-9]{1,3}(?:[,٬][0-9]{3})+)(?:[.٫،][0-9]{1,2})?$/uD', $amount)) {
             $amount = str_replace([',', '٬'], '', $amount);
         } elseif (!preg_match('/^[0-9]+,[0-9]{1,2}$/D', $amount)) {
@@ -193,7 +217,7 @@ function patient_fee_booking_values(string $residence, string $rawAmount): ?arra
         }
         $foreign = patient_fee_parse_usd($amount);
         if ($foreign !== null) {
-            return [0, null, 1, $residence === 'abroad' ? $foreign : null, 0, $residence === 'abroad_gbp' ? $foreign : null];
+            return [0, null, 1, $residence === 'abroad' ? $foreign : null, 0, $residence === 'abroad_gbp' ? $foreign : null, $residence === 'abroad_eur' ? $foreign : null];
         }
     }
     return null;
@@ -202,7 +226,7 @@ function patient_fee_booking_values(string $residence, string $rawAmount): ?arra
 function patient_fee_load(PDO $pdo, string $patientId, bool $forUpdate = false): array
 {
     patient_fee_ensure_schema($pdo);
-    $stmt = $pdo->prepare('SELECT custom_fee_on, custom_fee_toman, foreign_fee_on, foreign_fee_usd, fee_abroad_toman, foreign_fee_gbp FROM users WHERE id=? LIMIT 1' . ($forUpdate ? ' FOR UPDATE' : ''));
+    $stmt = $pdo->prepare('SELECT custom_fee_on, custom_fee_toman, foreign_fee_on, foreign_fee_usd, fee_abroad_toman, foreign_fee_gbp, foreign_fee_eur FROM users WHERE id=? LIMIT 1' . ($forUpdate ? ' FOR UPDATE' : ''));
     $stmt->execute([$patientId]);
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 }

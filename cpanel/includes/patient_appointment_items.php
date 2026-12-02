@@ -39,7 +39,7 @@ $callRequestUrl = function_exists('url') ? url('/appointment-call-request') : '/
           $awaitingApproval = (string) ($a['status'] ?? '') === 'PENDING_APPROVAL';
           $cardPilot = appointment_is_card_receipt_pilot($a);
           $canPayOnline = !$cardPilot && $appointmentOnlinePayEnabled
-              && !(isset($a['amount_usd']) || isset($a['amount_gbp']))
+              && !(payment_has_foreign_amount($a))
               && ($a['status'] ?? '') === 'PENDING_PAYMENT'
               && ($a['pay_status'] ?? '') === 'PENDING';
           $canUploadReceipt = ($cardPilot || !function_exists('receipt_upload_paused') || !receipt_upload_paused())
@@ -50,7 +50,7 @@ $callRequestUrl = function_exists('url') ? url('/appointment-call-request') : '/
           $canCancel = function_exists('patient_can_cancel_appointment')
               && patient_can_cancel_appointment((string) $a['status'])
               && !(function_exists('appointment_is_done') && appointment_is_done($a));
-          $refundHint = !(isset($a['amount_usd']) || isset($a['amount_gbp'])) && ($a['status'] ?? '') === 'CONFIRMED' && ($a['pay_status'] ?? '') === 'PAID' && function_exists('appointment_refund_hint')
+          $refundHint = !(payment_has_foreign_amount($a)) && ($a['status'] ?? '') === 'CONFIRMED' && ($a['pay_status'] ?? '') === 'PAID' && function_exists('appointment_refund_hint')
               ? appointment_refund_hint((string) $a['starts_at'])
               : '';
           $payLabel = function_exists('appointment_pay_status_display')
@@ -73,7 +73,7 @@ $callRequestUrl = function_exists('url') ? url('/appointment-call-request') : '/
             </div>
             <div class="patient-appt-row-meta">
               <span class="badge"><?= e(appointment_row_status_label($a)) ?></span>
-              <?php if ((!$cardPilot || !$awaitingApproval) && (!empty($a['amount']) || isset($a['amount_usd']) || isset($a['amount_gbp']))): ?>
+              <?php if ((!$cardPilot || !$awaitingApproval) && (!empty($a['amount']) || payment_has_foreign_amount($a))): ?>
                 <div class="muted" style="margin-top:.45rem">
                   <?= e(appointment_payment_amount_label($a)) ?> — <?= e($payLabel) ?>
                   <?= !$cardPilot && !empty($a['ref_id']) ? ' (پیگیری: ' . e((string) $a['ref_id']) . ')' : '' ?>
@@ -85,7 +85,7 @@ $callRequestUrl = function_exists('url') ? url('/appointment-call-request') : '/
             <?php if (function_exists('appointment_patient_phase_html')): ?>
               <?= appointment_patient_phase_html($a) ?>
             <?php endif; ?>
-            <?php if (!$cardPilot && (isset($a['amount_usd']) || isset($a['amount_gbp'])) && ($a['pay_status'] ?? '') === 'PENDING'): ?>
+            <?php if (!$cardPilot && (payment_has_foreign_amount($a)) && ($a['pay_status'] ?? '') === 'PENDING'): ?>
               <p class="muted patient-appt-mana-hint">پرداخت ارزی با هماهنگی کلینیک ثبت می‌شود.</p>
             <?php endif; ?>
             <?php if ($showMana): ?>

@@ -482,11 +482,11 @@ ob_start();
 $inner = ob_get_clean();
 $pageScripts = '
 <script src="' . e(url('/assets/js/search-select.js')) . '?v=20261014doc"></script>
-<script src="' . e(url('/assets/js/money-words.js')) . '?v=20261128words"></script>
+<script src="' . e(url('/assets/js/money-words.js')) . '?v=20261203eur"></script>
 <script src="' . e(url('/assets/js/secretary-validation.js')) . '?v=20261128"></script>
 <script src="' . e(url('/assets/js/name-transliterate.js')) . '?v=20260906p"></script>
 <script src="' . e(url('/assets/js/form-draft.js')) . '?v=20260906p"></script>
-<script src="' . e(url('/assets/js/secretary-patient-form.js')) . '?v=20261128validation"></script>
+<script src="' . e(url('/assets/js/secretary-patient-form.js')) . '?v=20261203eur"></script>
 <script>
 (function(){
   var form = document.getElementById("secretary-patient-form");
