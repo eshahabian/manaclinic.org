@@ -658,6 +658,14 @@ function sms_job_still_valid(PDO $pdo, array $job): bool
         }
         return true;
     }
+    if($context['entity']==='weekly_doctor_report'){
+        require_once __DIR__.'/weekly_doctor_sms.php';
+        return in_array($job['phone'], weekly_doctor_sms_phones($pdo), true);
+    }
+    if($context['entity']==='learning_publication'){
+        require_once __DIR__.'/learning_sms.php';
+        return learning_sms_job_valid($pdo,$job,$context);
+    }
     if($context['entity']==='workshop_broadcast'){
         require_once __DIR__.'/workshop_broadcast.php';
         return workshop_broadcast_job_valid($pdo,$job,$context);
@@ -1271,6 +1279,18 @@ function sms_run_worker(PDO $pdo): void
             appointment_shared_notes_backfill_sms($pdo);
         } catch (Throwable $exception) {
             error_log('Shared appointment note SMS backfill failed (error ' . $exception->getCode() . ').');
+        }
+        try {
+            require_once __DIR__ . '/learning_sms.php';
+            learning_sms_queue_publications($pdo);
+        } catch (Throwable $exception) {
+            error_log('Learning publication SMS queue failed (error ' . $exception->getCode() . ').');
+        }
+        try {
+            require_once __DIR__ . '/weekly_doctor_sms.php';
+            weekly_doctor_sms_queue($pdo);
+        } catch (Throwable $exception) {
+            error_log('Weekly doctor SMS queue failed (error ' . $exception->getCode() . ').');
         }
     }finally{$pdo->query("SELECT RELEASE_LOCK('mana_sms_collect')");}
     sms_dispatch_pending($pdo);
