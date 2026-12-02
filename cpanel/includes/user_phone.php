@@ -5,6 +5,11 @@ declare(strict_types=1);
 function user_phone_key(string $phone): ?string
 {
     $phone = normalize_phone($phone);
+    // Foreign numbers typed with one leading 0 were saved as "+0...".
+    // That stored form must still match the digits that were entered.
+    if (preg_match('/^\+0[0-9]{7,14}$/D', $phone)) {
+        $phone = substr($phone, 1);
+    }
     if (!is_valid_phone($phone)) return null;
     if (str_starts_with($phone, '+')) $phone = substr($phone, 1);
     elseif (str_starts_with($phone, '00')) $phone = substr($phone, 2);
