@@ -140,14 +140,15 @@ $appointmentDoneView = !empty($appointmentDoneView);
           <?php if (!$appointmentDoneView && $canConfirmPay && function_exists('appointment_staff_mark_paid_form_html')): ?>
             <?= appointment_staff_mark_paid_form_html($a, $deskNext) ?>
           <?php endif; ?>
-          <?php if ($pilotActions): ?><details class="appt-pilot-other"><summary>گزینه‌های لغو و حذف</summary><?php endif; ?>
-          <?php if ((string) ($a['status'] ?? '') !== 'COMPLETED'): ?>
+          <?php $appointmentFinished = appointment_is_done($a); ?>
+          <?php if ($pilotActions && !$appointmentFinished): ?><details class="appt-pilot-other"><summary>گزینه‌های لغو و حذف</summary><?php endif; ?>
+          <?php if (!$appointmentFinished): ?>
             <?= secretary_patient_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), $deskNext, $pilotActions && !$appointmentDoneView && (current_user()['role'] ?? '') === 'SECRETARY') ?>
           <?php endif; ?>
-          <?php if (!$appointmentDoneView): ?>
+          <?php if (!$appointmentDoneView && !$appointmentFinished): ?>
             <?= admin_appointment_delete_form((string) ($a['id'] ?? ''), $deskNext) ?>
           <?php endif; ?>
-          <?php if ($pilotActions): ?></details><?php endif; ?>
+          <?php if ($pilotActions && !$appointmentFinished): ?></details><?php endif; ?>
         </div>
       </div>
     <?php endforeach; ?>

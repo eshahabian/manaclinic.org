@@ -47,7 +47,9 @@ $callRequestUrl = function_exists('url') ? url('/appointment-call-request') : '/
               && appointment_payment_can_upload_receipt($a);
           $awaitingReview = function_exists('appointment_payment_awaiting_receipt_review')
               && appointment_payment_awaiting_receipt_review($a);
-          $canCancel = function_exists('patient_can_cancel_appointment') && patient_can_cancel_appointment((string) $a['status']);
+          $canCancel = function_exists('patient_can_cancel_appointment')
+              && patient_can_cancel_appointment((string) $a['status'])
+              && !(function_exists('appointment_is_done') && appointment_is_done($a));
           $refundHint = !(isset($a['amount_usd']) || isset($a['amount_gbp'])) && ($a['status'] ?? '') === 'CONFIRMED' && ($a['pay_status'] ?? '') === 'PAID' && function_exists('appointment_refund_hint')
               ? appointment_refund_hint((string) $a['starts_at'])
               : '';

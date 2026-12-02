@@ -94,7 +94,9 @@ if (!$appointmentList) {
         <?php if ($showManaStart && $patientId !== '' && function_exists('video_call_direct_url')): ?>
           <a class="btn btn-primary btn-sm" href="<?= e(video_call_direct_url($patientId, 'video')) ?>">شروع تماس مانا</a>
         <?php endif; ?>
-        <?= appointment_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), '/doctor/appointments', '/doctor/appointments') ?>
+        <?php if (!appointment_is_done($a)): ?>
+          <?= appointment_cancel_form((string) ($a['id'] ?? ''), (string) ($a['status'] ?? ''), '/doctor/appointments', '/doctor/appointments') ?>
+        <?php endif; ?>
         <?= admin_appointment_delete_form((string) ($a['id'] ?? ''), '/doctor/appointments') ?>
         <?php if (($a['status'] ?? '') === 'CONFIRMED'): ?>
           <form method="post" action="<?= e(url('/doctor/appointments')) ?>">

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/doctor_panel.php';
 require_once __DIR__ . '/../includes/user_cleanup.php';
+require_once __DIR__ . '/../includes/appointment_cancel.php';
 
 $ctx = require_doctor_profile($pdo);
 $action = post('action');
@@ -31,6 +32,15 @@ if ($action === 'delete') {
 $id = post('id');
 $status = post('status');
 if (in_array($status, ['CANCELLED', 'COMPLETED', 'CONFIRMED'], true)) {
+    if ($status === 'CANCELLED') {
+        $doneStmt = $pdo->prepare('SELECT status, starts_at FROM appointments WHERE id=? AND doctor_id=? LIMIT 1');
+        $doneStmt->execute([$id, $ctx['profile']['id']]);
+        $doneRow = $doneStmt->fetch();
+        if (!$doneRow || appointment_is_done($doneRow)) {
+            flash_set('error', 'این جلسه برگزار شده و کنسلی ندارد.');
+            redirect($next);
+        }
+    }
     $pdo->prepare('UPDATE appointments SET status=? WHERE id=? AND doctor_id=?')
         ->execute([$status, $id, $ctx['profile']['id']]);
     if ($status === 'COMPLETED') {

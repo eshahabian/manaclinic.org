@@ -81,7 +81,7 @@ foreach ($rows as $row) {
         $upcoming[] = $row;
     }
 }
-usort($reservations, static fn(array $a, array $b): int => strcmp((string) ($a['requested_at'] ?? $a['created_at'] ?? ''), (string) ($b['requested_at'] ?? $b['created_at'] ?? '')));
+usort($reservations, static fn(array $a, array $b): int => strcmp((string) ($a['starts_at'] ?? ''), (string) ($b['starts_at'] ?? '')));
 usort($upcoming, static fn(array $a, array $b): int => strcmp((string) $a['starts_at'], (string) $b['starts_at']));
 usort($done, static fn(array $a, array $b): int => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
 usort($cancelled, static fn(array $a, array $b): int => strcmp((string) $b['starts_at'], (string) $a['starts_at']));

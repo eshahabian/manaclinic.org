@@ -546,7 +546,7 @@ function admin_appointment_delete_form(string $appointmentId, string $next = '/a
 
 function appointment_cancel_form(string $appointmentId, string $status, string $action, string $next): string
 {
-    if ($appointmentId === '' || $status === 'CANCELLED') {
+    if ($appointmentId === '' || $status === 'CANCELLED' || $status === 'COMPLETED') {
         return '';
     }
     ob_start();

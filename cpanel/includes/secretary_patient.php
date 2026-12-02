@@ -146,6 +146,25 @@ function secretary_active_doctors(PDO $pdo): array
     ")->fetchAll();
 }
 
+/**
+ * چه کسی در فهرست مراجعه‌کنندگان می‌آید.
+ * درمانگرها در این فهرست نیستند، به‌جز عطیه گارسچی. حساب مدیر جدا اضافه می‌شود.
+ */
+function secretary_patient_directory_sql(string $alias = 'u'): string
+{
+    if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $alias)) {
+        $alias = 'u';
+    }
+
+    return "(
+        {$alias}.role = 'PATIENT'
+        OR LOWER({$alias}.username) IN ('eshahabian', 'atieh')
+        OR ({$alias}.name LIKE '%عماد%' AND {$alias}.name LIKE '%شهابیان%')
+        OR {$alias}.name LIKE '%گارسچی%'
+        OR {$alias}.name LIKE '%گرسچی%'
+    )";
+}
+
 /** مراجعه‌کننده‌های قابل انتخاب برای نوبت؛ حساب عماد شهابیان مدیر است و جدا اضافه می‌شود. */
 function secretary_bookable_patients(PDO $pdo): array
 {
@@ -159,11 +178,7 @@ function secretary_bookable_patients(PDO $pdo): array
       FROM users u
       LEFT JOIN doctor_profiles dp ON dp.id = u.preferred_doctor_id
       LEFT JOIN users du ON du.id = dp.user_id
-      WHERE (
-          u.role = 'PATIENT'
-          OR LOWER(u.username) = 'eshahabian'
-          OR (u.name LIKE '%عماد%' AND u.name LIKE '%شهابیان%')
-        )
+      WHERE " . secretary_patient_directory_sql('u') . "
       ORDER BY u.is_disabled ASC, u.name ASC
     ")->fetchAll() ?: [];
 }
@@ -268,9 +283,7 @@ function secretary_patient_directory(PDO $pdo): array
       LEFT JOIN users cu ON cu.id = u.created_by_user_id
       LEFT JOIN doctor_profiles dp ON dp.id = u.preferred_doctor_id
       LEFT JOIN users du ON du.id = dp.user_id
-      WHERE u.role IN ('PATIENT', 'DOCTOR')
-         OR LOWER(u.username) = 'eshahabian'
-         OR (u.name LIKE '%عماد%' AND u.name LIKE '%شهابیان%')
+      WHERE " . secretary_patient_directory_sql('u') . "
       ORDER BY u.name ASC
     ")->fetchAll() ?: [];
 

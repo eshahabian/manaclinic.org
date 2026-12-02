@@ -11,17 +11,7 @@ if (is_file(__DIR__ . '/appointment_payment.php')) {
 /** نوبت انجام‌شده: وضعیت COMPLETED یا ساعت شروع گذشته. لغوشده‌ها این‌جا نیستند. */
 function secretary_appointment_is_done_slot(array $row, ?int $now = null): bool
 {
-    $status = (string) ($row['status'] ?? '');
-    if ($status === 'CANCELLED') {
-        return false;
-    }
-    if ($status === 'COMPLETED') {
-        return true;
-    }
-    $now = $now ?? time();
-    $start = strtotime(str_replace('T', ' ', (string) ($row['starts_at'] ?? ''))) ?: 0;
-
-    return $start > 0 && $start < $now;
+    return appointment_is_done($row, $now);
 }
 
 /**
@@ -376,7 +366,7 @@ function secretary_week_grid_html(array $week, string $doctorId, string $bookBas
                                 </div>
                               </details>
                             <?php endif; ?>
-                            <?php if ((string) ($booking['status'] ?? '') !== 'COMPLETED' && function_exists('secretary_patient_cancel_form')): ?>
+                            <?php if (!$slotDone && function_exists('secretary_patient_cancel_form')): ?>
                               <?php $cancelForm = secretary_patient_cancel_form((string) ($booking['id'] ?? ''), (string) ($booking['status'] ?? ''), $roomNext); ?>
                               <?php if ($cancelForm !== ''): ?>
                                 <details class="sec-week-edit">

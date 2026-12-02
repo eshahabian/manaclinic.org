@@ -63,11 +63,7 @@ if (post('action') === 'add_patient_note') {
     $stmt = $pdo->prepare("
       SELECT id, name FROM users
       WHERE id=? AND is_disabled=0
-        AND (
-          role='PATIENT'
-          OR LOWER(username)='eshahabian'
-          OR (name LIKE '%عماد%' AND name LIKE '%شهابیان%')
-        )
+        AND " . secretary_patient_directory_sql('users') . "
       LIMIT 1
     ");
     $stmt->execute([$userId]);
@@ -109,11 +105,7 @@ if (post('action') === 'send_patient_sms') {
     $stmt = $pdo->prepare("
       SELECT id, name, phone FROM users
       WHERE id=?
-        AND (
-          role='PATIENT'
-          OR LOWER(username)='eshahabian'
-          OR (name LIKE '%عماد%' AND name LIKE '%شهابیان%')
-        )
+        AND " . secretary_patient_directory_sql('users') . "
       LIMIT 1
     ");
     $stmt->execute([$userId]);

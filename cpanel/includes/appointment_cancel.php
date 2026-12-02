@@ -110,6 +110,9 @@ function cancel_patient_appointment(PDO $pdo, string $appointmentId, string $pat
     if (!$row) {
         throw new RuntimeException('نوبت یافت نشد.');
     }
+    if (appointment_is_done($row)) {
+        throw new RuntimeException('این جلسه برگزار شده و لغو ندارد.');
+    }
     if (!patient_can_cancel_appointment((string) $row['status'])) {
         throw new RuntimeException('این نوبت قابل لغو نیست.');
     }
@@ -185,6 +188,22 @@ function staff_can_mark_patient_cancelled(string $status): bool
     return in_array($status, ['PENDING_PAYMENT', 'CONFIRMED'], true);
 }
 
+/** نوبت برگزارشده یا گذشته. لغوشده‌ها این‌جا نیستند. */
+function appointment_is_done(array $row, ?int $now = null): bool
+{
+    $status = (string) ($row['status'] ?? '');
+    if ($status === 'CANCELLED') {
+        return false;
+    }
+    if ($status === 'COMPLETED') {
+        return true;
+    }
+    $now = $now ?? time();
+    $start = strtotime(str_replace('T', ' ', (string) ($row['starts_at'] ?? ''))) ?: 0;
+
+    return $start > 0 && $start < $now;
+}
+
 function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array $actor, string $note, string $side = 'patient'): array
 {
     $side = $side === 'clinic' ? 'clinic' : 'patient';
@@ -211,11 +230,11 @@ function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array
     if (!$row) {
         throw new RuntimeException('نوبت یافت نشد.');
     }
+    if (appointment_is_done($row)) {
+        throw new RuntimeException('این جلسه برگزار شده و کنسلی ندارد.');
+    }
     if (!staff_can_mark_patient_cancelled((string) $row['status'])) {
         throw new RuntimeException('این نوبت قابل ثبت کنسلی نیست.');
-    }
-    if ((string) ($row['status'] ?? '') === 'COMPLETED') {
-        throw new RuntimeException('این جلسه برگزار شده و کنسلی ندارد.');
     }
 
     if ((string) ($row['pay_status'] ?? '') !== 'PAID') {
