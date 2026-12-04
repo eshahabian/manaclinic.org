@@ -32,7 +32,7 @@ ob_start();
     </ol>
     <p>شناختن خود در این مثال‌ها برای تشخیص کافی نیست. اگر احساس محرومیت در رابطه‌های مختلف تکرار می‌شود و برایتان آزاردهنده است، می‌توانید آن را با روان‌شناس در میان بگذارید.</p>
   </section>
-  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/2')) ?>">طرح‌وارهٔ ۲</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a></nav>
+  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/2')) ?>">طرح‌وارهٔ ۲</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a><a href="<?= e(url('/learn/schemas/4')) ?>">طرح‌وارهٔ ۴</a></nav>
 </article>
 <?php
 $content = ob_get_clean();

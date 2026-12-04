@@ -27,7 +27,7 @@ ob_start();
       <li>اگر ادامهٔ گفت‌وگو دشوار شد، زمانی مشخص برای برگشتن به موضوع پیشنهاد دهید.</li>
     </ol>
   </section>
-  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/couples-therapy/season-1/episode-2')) ?>">قسمت دوم</a><a href="<?= e(url('/learn/couples-therapy')) ?>">فهرست قسمت‌ها</a></nav>
+  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/couples-therapy/season-1/episode-2')) ?>">قسمت دوم</a><a href="<?= e(url('/learn/couples-therapy')) ?>">فهرست قسمت‌ها</a><a href="<?= e(url('/learn/couples-therapy/season-1/episode-4')) ?>">قسمت چهارم</a></nav>
 </article>
 <?php
 $content = ob_get_clean();
