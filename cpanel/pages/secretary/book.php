@@ -689,9 +689,11 @@ $secretaryBookScripts = '
         var taken = document.createElement("button");
         taken.type = "button";
         taken.disabled = true;
-        taken.className = "slot-btn is-taken";
+        taken.className = "slot-btn is-taken" + (item.continuation ? " is-continuation" : "");
         taken.textContent = who ? (clock + " · " + who) : (clock || "پر");
-        taken.title = who ? ("رزرو شده برای " + who) : "این ساعت پر است";
+        taken.title = item.continuation
+          ? "این ساعت به‌خاطر جلسهٔ یک‌ساعتهٔ قبلی پر است"
+          : (who ? ("رزرو شده برای " + who) : "این ساعت پر است");
         slotsEl.appendChild(taken);
         return;
       }

@@ -96,11 +96,12 @@ foreach (appointment_day_display_slots($date, $hours, $taken) as $slot) {
             continue;
         }
         if (!empty($slot['continuation'])) {
+            $fixed = (string) ($slot['time'] ?? '');
             $booked[] = [
-                'value' => (string) ($slot['time'] ?? ''),
-                'clock' => '',
+                'value' => $fixed,
+                'clock' => $fixed,
                 'patient' => '',
-                'label' => 'پر',
+                'label' => $fixed !== '' ? appointment_clock_label($fixed) : 'پر',
                 'continuation' => true,
             ];
             continue;

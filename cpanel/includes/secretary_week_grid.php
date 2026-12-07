@@ -150,7 +150,7 @@ function secretary_week_schedule(PDO $pdo, string $doctorId, int $days = 7): arr
 function secretary_week_slot_label_for(array $slot): string
 {
     if (!empty($slot['continuation'])) {
-        return 'پر';
+        return appointment_hour_chip_label((int) ($slot['hour'] ?? 0));
     }
     $booking = $slot['booking'] ?? null;
     if (!is_array($booking)) {

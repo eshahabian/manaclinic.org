@@ -504,10 +504,10 @@ function appointment_bookings_on_availability_day(string $date, array $bookings)
 }
 
 /**
- * چیپ‌های قابل‌نمایش یک روز.
- * اگر هیچ نوبتی خارج از رأس ساعت نباشد، چیپ‌ها روی ساعت‌های اعلام‌شده (:۰۰) می‌مانند.
- * با اولین شروع غیررأس (مثلاً ۹:۳۰) از همان ساعت به بعد زنجیره ۶۰دقیقه‌ای جابه‌جا می‌شود:
- * ۹:۳۰، ۱۰:۳۰، ۱۱:۳۰، … ساعت‌های قبل از آن رأس می‌مانند و اسلاتی که با جلسهٔ موجود تداخل دارند خالی نشان داده نمی‌شوند.
+ * چیپ‌های قابل‌نمایش یک روز، همیشه روی ساعت‌های اعلام‌شدهٔ درمانگر.
+ * انتخاب دقیقه زنجیره را جابه‌جا نمی‌کند: ۹، ۱۰، ۱۱، ۱۲ ثابت می‌مانند.
+ * جلسه‌ای که مثلاً ۱۱:۳۰ شروع شود یک ساعت در پس‌زمینه نگه داشته می‌شود،
+ * پس ساعت ۱۲ دیگر خالی نیست و نوبت بعدی از ۱۳ قابل انتخاب است.
  *
  * @param list<int> $hours
  * @param array<int|string, mixed> $bookings
@@ -527,32 +527,10 @@ function appointment_day_display_slots(string $date, array $hours, array $bookin
         }
     }
 
-    $offset = 0;
-    $anchorHour = null;
-    foreach ($dayBookings as $row) {
-        $clock = appointment_clock_from_row($row);
-        if (!preg_match('/^(\d{2}):(\d{2})$/', $clock, $match) || (int) $match[2] === 0) {
-            continue;
-        }
-        $offset = (int) $match[2];
-        $anchorHour = (int) $match[1];
-        break;
-    }
-
-    $order = array_flip(appointment_booking_hours());
-    $anchorOrder = $anchorHour === null ? null : ($order[$anchorHour] ?? null);
     $shown = [];
     $slots = [];
     foreach ($hours as $hour) {
-        $hourOrder = $order[$hour] ?? 99;
-        if ($anchorOrder === null || $hourOrder < $anchorOrder) {
-            $slots[] = appointment_aligned_hour_slot($date, $hour, $byStart, $shown);
-            continue;
-        }
-        $shifted = appointment_shifted_hour_slot($date, $hour, $offset, $byStart, $shown);
-        if ($shifted !== null) {
-            $slots[] = $shifted;
-        }
+        $slots[] = appointment_aligned_hour_slot($date, $hour, $byStart, $shown);
     }
 
     foreach ($dayBookings as $row) {
@@ -566,7 +544,7 @@ function appointment_day_display_slots(string $date, array $hours, array $bookin
         [$spanStart, $spanEnd] = appointment_row_span($row);
         $startsAt = $spanStart !== '' ? substr($spanStart, 0, 19) : appointment_slot_starts_at($date, sprintf('%02d:%02d', $hour, $minute));
         $endsAt = $spanEnd !== '' ? substr($spanEnd, 0, 19) : appointment_slot_ends_at($startsAt);
-        $slots[] = appointment_make_display_slot($hour, $minute, $startsAt, $endsAt, $row, false, $anchorHour !== null);
+        $slots[] = appointment_make_display_slot($hour, $minute, $startsAt, $endsAt, $row, false, false);
     }
 
     usort($slots, static function (array $a, array $b): int {
@@ -604,62 +582,6 @@ function appointment_aligned_hour_slot(string $date, int $hour, array $byStart, 
     $cover = appointment_booking_covering_window($byStart, $startsAt, $endsAt);
 
     return appointment_make_display_slot($hour, 0, $startsAt, $endsAt, is_array($cover) ? $cover : null, is_array($cover), false);
-}
-
-/**
- * ساعت اعلام‌شده از لنگر به بعد: شروع روی همان دقیقهٔ نوبتِ غیررأس.
- * اگر خودِ این ساعت نوبت داشته باشد، چیپ همان ساعت واقعی است و چیپ خالیِ هم‌پوشان ساخته نمی‌شود.
- *
- * @param array<string, array<string, mixed>> $byStart
- * @param array<string, true> $shown
- * @return ?array{hour:int,minute:int,time:string,starts_at:string,ends_at:string,booking:?array,continuation:bool,shifted:bool}
- */
-function appointment_shifted_hour_slot(string $date, int $hour, int $offset, array $byStart, array &$shown): ?array
-{
-    $offset = max(0, min(59, $offset));
-    $hourStart = appointment_slot_starts_at($date, $hour);
-    $hourEnd = appointment_slot_ends_at($hourStart);
-    foreach ($byStart as $row) {
-        if (!is_array($row) || !appointment_booking_starts_inside($row, $hourStart, $hourEnd)) {
-            continue;
-        }
-        $mark = appointment_booking_mark($row);
-        if (isset($shown[$mark])) {
-            continue;
-        }
-        $shown[$mark] = true;
-
-        return appointment_display_slot_from_booking($row, true);
-    }
-
-    $time = sprintf('%02d:%02d', $hour, $offset);
-    $startsAt = appointment_slot_starts_at($date, $time);
-    $endsAt = appointment_slot_ends_at($startsAt);
-    $cover = appointment_booking_covering_window($byStart, $startsAt, $endsAt);
-    if (is_array($cover)) {
-        $mark = appointment_booking_mark($cover);
-        if (!isset($shown[$mark])) {
-            $shown[$mark] = true;
-
-            return appointment_display_slot_from_booking($cover, true);
-        }
-
-        return null;
-    }
-
-    return appointment_make_display_slot($hour, $offset, $startsAt, $endsAt, null, false, true);
-}
-
-/** @return array{hour:int,minute:int,time:string,starts_at:string,ends_at:string,booking:?array,continuation:bool,shifted:bool} */
-function appointment_display_slot_from_booking(array $row, bool $shifted): array
-{
-    $clock = appointment_clock_from_row($row);
-    [$hour, $minute] = appointment_parse_hour_minute($clock !== '' ? $clock : '00:00');
-    [$spanStart, $spanEnd] = appointment_row_span($row);
-    $startsAt = $spanStart !== '' ? substr($spanStart, 0, 19) : appointment_slot_starts_at(date('Y-m-d'), sprintf('%02d:%02d', $hour, $minute));
-    $endsAt = $spanEnd !== '' ? substr($spanEnd, 0, 19) : appointment_slot_ends_at($startsAt);
-
-    return appointment_make_display_slot($hour, $minute, $startsAt, $endsAt, $row, false, $shifted);
 }
 
 /** @return array{hour:int,minute:int,time:string,starts_at:string,ends_at:string,booking:?array,continuation:bool,shifted:bool} */
@@ -1411,11 +1333,11 @@ function doctor_availability_render_day_card(
     $savedHours = $item ? appointment_availability_hours($item) : [];
     $hasItem = is_array($item) && (string) ($item['id'] ?? '') !== '';
     $displaySlots = $hasItem ? appointment_day_display_slots($dayDate, $savedHours, $bookedMap) : [];
-    $dayShifted = false;
+    $displayByHour = [];
     foreach ($displaySlots as $displaySlot) {
-        if ((int) ($displaySlot['minute'] ?? 0) !== 0) {
-            $dayShifted = true;
-            break;
+        $displayHour = (int) ($displaySlot['hour'] ?? -1);
+        if (!isset($displayByHour[$displayHour])) {
+            $displayByHour[$displayHour] = $displaySlot;
         }
     }
 
@@ -1439,78 +1361,46 @@ function doctor_availability_render_day_card(
                 </div>
                 <?php if ($hasItem): ?>
                 <div class="hour-picker hour-picker-readonly" style="margin-top:.75rem">
-                  <?php if ($dayShifted): ?>
-                    <?php foreach ($displaySlots as $displaySlot): ?>
-                      <?php
-                        $booking = is_array($displaySlot['booking'] ?? null) ? $displaySlot['booking'] : null;
-                        $continuation = !empty($displaySlot['continuation']);
-                        $state = ($booking || $continuation) ? 'booked' : 'free';
-                        $patientName = ($booking && !$continuation) ? trim((string) ($booking['patient_name'] ?? '')) : '';
-                        $firstName = $patientName !== '' ? (preg_split('/\s+/u', $patientName)[0] ?? $patientName) : '';
-                        $statusLabel = ($booking && !$continuation) ? appointment_row_status_label($booking) : '';
-                        $patientHref = ($booking && !$continuation) ? url('/doctor/patients/' . (string) ($booking['patient_id'] ?? '')) : '';
-                        $showPhone = can_view_patient_phone() && $booking && !$continuation ? (string) ($booking['phone'] ?? '') : '';
-                        $face = $continuation
-                            ? 'پر'
-                            : (($booking && appointment_clock_from_row($booking) !== '')
-                                ? to_fa_digits(appointment_clock_from_row($booking))
-                                : appointment_display_slot_face($displaySlot));
-                        $slotDate = substr((string) ($displaySlot['starts_at'] ?? $dayDate), 0, 10);
-                      ?>
-                      <button type="button"
-                        class="hour-chip is-<?= e($state) ?>"
-                        data-avail-hour
-                        data-state="<?= e($state) ?>"
-                        data-label="<?= e($face) ?>"
-                        data-date-label="<?= e(appointment_short_jalali_date($slotDate)) ?>"
-                        data-patient="<?= e($patientName) ?>"
-                        data-phone="<?= e($showPhone) ?>"
-                        data-status="<?= e($statusLabel) ?>"
-                        data-href="<?= e($patientHref) ?>">
-                        <span class="hour-chip-time"><?= e($face) ?></span>
-                        <span class="hour-chip-date"><?= e(appointment_short_jalali_date($slotDate)) ?></span>
-                        <?php if ($state === 'booked' && $firstName !== ''): ?>
-                          <span class="hour-chip-who"><?= e((string) $firstName) ?></span>
-                        <?php elseif ($state === 'free'): ?>
-                          <span class="hour-chip-who">خالی</span>
-                        <?php endif; ?>
-                      </button>
-                    <?php endforeach; ?>
-                  <?php else: ?>
                   <?php foreach ($bookingHours as $hour): ?>
                     <?php
                       $hour = (int) $hour;
-                      $startsAt = appointment_slot_starts_at($dayDate, $hour);
-                      $slotKey = substr(str_replace('T', ' ', $startsAt), 0, 16);
-                      $booked = is_array($bookedMap[$slotKey] ?? null) ? $bookedMap[$slotKey] : null;
+                      $displaySlot = $displayByHour[$hour] ?? null;
+                      $continuation = is_array($displaySlot) && !empty($displaySlot['continuation']);
+                      $booked = (is_array($displaySlot) && is_array($displaySlot['booking'] ?? null) && !$continuation)
+                          ? $displaySlot['booking']
+                          : null;
                       $isOpen = in_array($hour, $savedHours, true);
-                      $state = !$isOpen ? 'off' : ($booked ? 'booked' : 'free');
+                      $state = !$isOpen ? 'off' : (($booked || $continuation) ? 'booked' : 'free');
                       $patientName = is_array($booked) ? trim((string) ($booked['patient_name'] ?? '')) : '';
                       $firstName = $patientName !== '' ? (preg_split('/\s+/u', $patientName)[0] ?? $patientName) : '';
                       $statusLabel = is_array($booked) ? appointment_row_status_label($booked) : '';
                       $patientHref = is_array($booked) ? url('/doctor/patients/' . (string) ($booked['patient_id'] ?? '')) : '';
                       $showPhone = can_view_patient_phone() && is_array($booked) ? (string) ($booked['phone'] ?? '') : '';
+                      $clock = is_array($booked) ? appointment_clock_from_row($booked) : '';
+                      $face = ($clock !== '' && substr($clock, 3, 2) !== '00')
+                          ? to_fa_digits($clock)
+                          : appointment_hour_chip_label($hour);
+                      $who = $continuation ? 'پر' : $firstName;
                     ?>
                     <button type="button"
-                      class="hour-chip is-<?= e($state) ?>"
+                      class="hour-chip is-<?= e($state) ?><?= $continuation ? ' is-continuation' : '' ?>"
                       data-avail-hour
                       data-state="<?= e($state) ?>"
-                      data-label="<?= e(appointment_hour_chip_label($hour)) ?>"
+                      data-label="<?= e($face) ?>"
                       data-date-label="<?= e(appointment_hour_date_for($dayDate, $hour)) ?>"
                       data-patient="<?= e($patientName) ?>"
                       data-phone="<?= e($showPhone) ?>"
                       data-status="<?= e($statusLabel) ?>"
                       data-href="<?= e($patientHref) ?>">
-                      <span class="hour-chip-time"><?= e(appointment_hour_chip_label($hour)) ?></span>
+                      <span class="hour-chip-time"><?= e($face) ?></span>
                       <span class="hour-chip-date"><?= e(appointment_hour_date_for($dayDate, $hour)) ?></span>
-                      <?php if ($state === 'booked' && $firstName !== ''): ?>
-                        <span class="hour-chip-who"><?= e((string) $firstName) ?></span>
+                      <?php if ($state === 'booked' && $who !== ''): ?>
+                        <span class="hour-chip-who"><?= e($who) ?></span>
                       <?php elseif ($state === 'free'): ?>
                         <span class="hour-chip-who">خالی</span>
                       <?php endif; ?>
                     </button>
                   <?php endforeach; ?>
-                  <?php endif; ?>
                 </div>
                 <div class="avail-hour-detail" hidden>
                   <strong class="avail-hour-detail-title"></strong>
