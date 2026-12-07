@@ -1141,14 +1141,16 @@ function appointment_shared_notes_panel_html(
             · <?= appointment_session_mode_badge_html((string) ($appointment['session_mode'] ?? '')) ?>
           </p>
         </div>
-        <a class="btn btn-outline btn-sm" href="<?= e(url($backUrl)) ?>">بازگشت</a>
-        <?php if ($notes): ?>
-          <form method="post" action="<?= e(url($postUrl)) ?>">
-            <?= csrf_field() ?>
-            <input type="hidden" name="appointment_id" value="<?= e((string) $appointment['id']) ?>">
-            <button class="btn btn-outline btn-sm" type="submit" name="action" value="mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</button>
-          </form>
-        <?php endif; ?>
+        <div style="display:flex;flex-direction:column;align-items:stretch;gap:.45rem">
+          <?php if ($notes): ?>
+            <form method="post" action="<?= e(url($postUrl)) ?>">
+              <?= csrf_field() ?>
+              <input type="hidden" name="appointment_id" value="<?= e((string) $appointment['id']) ?>">
+              <button class="btn btn-outline btn-sm" type="submit" name="action" value="mark_unread">علامت‌گذاری به‌عنوان خوانده‌نشده</button>
+            </form>
+          <?php endif; ?>
+          <a class="btn btn-outline btn-sm" href="<?= e(url($backUrl)) ?>" style="text-align:center">بازگشت</a>
+        </div>
       </div>
 
       <div class="panel stack shared-note-thread">
