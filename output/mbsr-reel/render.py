@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from functools import lru_cache
@@ -202,7 +203,7 @@ def build_cues():
     for sid, item in script.items():
         tl = timeline[sid]
         words = tl["words"]
-        wlen = np.array([len(w["text"].replace("\u200c", "")) for w in words], float)
+        wlen = np.array([len(re.sub(r"[\u064b-\u0652\u0670\u200c]", "", w["text"])) for w in words], float)
         wcum = np.concatenate([[0], np.cumsum(wlen)]) / wlen.sum()
         chunks = item["subs"]
         clen = np.array([len(c.replace(" ", "").replace("\u200c", "")) for c in chunks], float)
