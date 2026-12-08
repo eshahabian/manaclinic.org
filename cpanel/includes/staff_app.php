@@ -1909,7 +1909,10 @@ function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay 
     if ($profileId === '') {
         return [];
     }
-    $rows = appointment_list_rows($pdo, $profileId, [$from, $to]);
+    $rows = array_filter(
+        appointment_list_rows($pdo, $profileId, [$from, $to]),
+        static fn(array $row): bool => $row['status'] !== 'CANCELLED'
+    );
 
     $bookings = [];
     if (function_exists('clinic_rooms_between')) {
