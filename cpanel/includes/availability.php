@@ -176,6 +176,11 @@ function appointment_minute_select_html(string $id, string $selected = '00'): st
             . '.book-minute-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.35rem}'
             . '.book-minute-btn{min-width:3rem;border:1px solid var(--line,#d5e0da);background:#fff;color:inherit;border-radius:.65rem;padding:.45rem .55rem;font:inherit;font-weight:700;cursor:pointer}'
             . '.book-minute-btn.is-on{background:var(--primary,#16836d);color:#fff;border-color:var(--primary,#16836d)}'
+            . '.book-minute-btn.is-blocked{position:relative;background:#e5e7eb;color:#6b7280;border-color:#d1d5db;cursor:not-allowed}'
+            . '.book-minute-btn.is-blocked.is-on{background:#e5e7eb;color:#6b7280;border-color:#d1d5db}'
+            . '.book-minute-btn.is-blocked::after{content:attr(data-note);position:absolute;z-index:20;bottom:calc(100% + .35rem);left:50%;transform:translateX(-50%);padding:.28rem .5rem;border-radius:.45rem;background:#374151;color:#fff;font-size:.72rem;font-weight:700;line-height:1.4;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s ease .4s}'
+            . '.book-minute-btn.is-blocked:hover::after{opacity:1}'
+            . 'html[data-theme="dark"] .book-minute-btn.is-blocked{background:#3f3f46;color:#a1a1aa;border-color:#52525b}'
             . '.book-minute-btn[hidden]{display:none !important}'
             . '.book-time-readout{margin:.65rem 0 0;font-weight:800}'
             . '.book-time-readout[hidden]{display:none !important}'
@@ -265,6 +270,31 @@ function appointment_booking_starts_inside(array $row, string $windowStart, stri
     $start = substr($start, 0, 19);
 
     return $start >= substr($windowStart, 0, 19) && $start < substr($windowEnd, 0, 19);
+}
+
+/**
+ * دقیقه‌های پنج‌تاییِ یک ساعت که با نوبت موجود تداخل ندارند.
+ *
+ * @param array<int|string, mixed> $bookings
+ * @return list<string>
+ */
+function appointment_open_start_minutes(string $date, int $hour, array $bookings, int $now, bool $allowPast): array
+{
+    $open = [];
+    for ($minute = 0; $minute < 60; $minute += 5) {
+        $candidate = appointment_slot_starts_at($date, sprintf('%02d:%02d', $hour, $minute));
+        $candidateEnd = appointment_slot_ends_at($candidate);
+        if (appointment_booking_covering_window($bookings, $candidate, $candidateEnd) !== null) {
+            continue;
+        }
+        $ts = strtotime($candidate);
+        if (!$ts || (!$allowPast && $ts <= $now)) {
+            continue;
+        }
+        $open[] = sprintf('%02d', $minute);
+    }
+
+    return $open;
 }
 
 function appointment_booking_covering_window(array $bookedByStart, string $startsAt, string $endsAt): ?array
@@ -506,8 +536,8 @@ function appointment_bookings_on_availability_day(string $date, array $bookings)
 /**
  * چیپ‌های قابل‌نمایش یک روز، همیشه روی ساعت‌های اعلام‌شدهٔ درمانگر.
  * انتخاب دقیقه زنجیره را جابه‌جا نمی‌کند: ۹، ۱۰، ۱۱، ۱۲ ثابت می‌مانند.
- * جلسه‌ای که مثلاً ۱۱:۳۰ شروع شود یک ساعت در پس‌زمینه نگه داشته می‌شود،
- * پس ساعت ۱۲ دیگر خالی نیست و نوبت بعدی از ۱۳ قابل انتخاب است.
+ * جلسه‌ای که مثلاً ۱۲:۳۰ شروع شود تا ۱۳:۳۰ جا را نگه می‌دارد.
+ * ساعت ۱۳ در فرم نوبت می‌ماند، ولی دقیقه‌های قبل از پایان آن جلسه بسته می‌مانند.
  *
  * @param list<int> $hours
  * @param array<int|string, mixed> $bookings

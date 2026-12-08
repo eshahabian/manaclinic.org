@@ -86,6 +86,9 @@ $staffCanSeePast = $isStaff && (string) ($_GET['include_past'] ?? '') === '1';
 $now = time();
 $free = [];
 $booked = [];
+$openMinutes = static function (int $hour) use ($date, $taken, $now, $staffCanSeePast): array {
+    return appointment_open_start_minutes($date, $hour, $taken, $now, $staffCanSeePast);
+};
 foreach (appointment_day_display_slots($date, $hours, $taken) as $slot) {
     $startsAt = (string) ($slot['starts_at'] ?? '');
     $hour = (int) ($slot['hour'] ?? 0);
@@ -96,7 +99,17 @@ foreach (appointment_day_display_slots($date, $hours, $taken) as $slot) {
             continue;
         }
         if (!empty($slot['continuation'])) {
-            $fixed = (string) ($slot['time'] ?? '');
+            $partial = $openMinutes($hour);
+            $fixed = (string) ($slot['time'] ?? appointment_hour_to_time($hour));
+            if ($partial !== []) {
+                $free[] = [
+                    'value' => $fixed,
+                    'label' => appointment_clock_label($fixed),
+                    'date_label' => appointment_short_jalali_date(substr($startsAt !== '' ? $startsAt : $fixed, 0, 10)),
+                    'minutes' => $partial,
+                ];
+                continue;
+            }
             $booked[] = [
                 'value' => $fixed,
                 'clock' => $fixed,
@@ -116,16 +129,7 @@ foreach (appointment_day_display_slots($date, $hours, $taken) as $slot) {
         continue;
     }
 
-    $freeMinutes = [];
-    for ($minute = 0; $minute < 60; $minute += 5) {
-        $candidate = appointment_slot_starts_at($date, sprintf('%02d:%02d', $hour, $minute));
-        $candidateEnd = appointment_slot_ends_at($candidate);
-        $blocked = appointment_booking_covering_window($taken, $candidate, $candidateEnd) !== null;
-        $ts = strtotime($candidate);
-        if (!$blocked && $ts && ($staffCanSeePast || $ts > $now)) {
-            $freeMinutes[] = sprintf('%02d', $minute);
-        }
-    }
+    $freeMinutes = $openMinutes($hour);
     if (!$isStaff) {
         $chipTs = strtotime($startsAt);
         if (!$chipTs || $chipTs <= $now || !in_array($chipMinute, $freeMinutes, true)) {

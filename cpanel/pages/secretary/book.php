@@ -504,7 +504,7 @@ $secretaryBookScripts = '
   if (minuteEl) {
     minuteEl.addEventListener("click", function(e){
       var btn = e.target.closest("[data-minute]");
-      if (!btn || btn.hidden) return;
+      if (!btn || btn.hidden || btn.classList.contains("is-blocked")) return;
       Array.prototype.forEach.call(minuteEl.querySelectorAll("[data-minute]"), function(el){
         el.classList.toggle("is-on", el === btn);
       });
@@ -591,20 +591,33 @@ $secretaryBookScripts = '
     Array.prototype.forEach.call(buttons, function(btn){
       var minute = btn.getAttribute("data-minute") || "";
       var ok = !allowed || !!allowed[minute];
-      btn.hidden = !ok;
-      if (ok) any = true;
+      btn.hidden = false;
+      btn.classList.toggle("is-blocked", !ok);
+      if (ok) {
+        any = true;
+        btn.removeAttribute("data-note");
+        btn.removeAttribute("aria-disabled");
+      } else {
+        btn.setAttribute("data-note", "غیرقابل انتخاب");
+        btn.setAttribute("aria-disabled", "true");
+      }
     });
     if (!any) {
-      Array.prototype.forEach.call(buttons, function(btn){ btn.hidden = false; });
+      Array.prototype.forEach.call(buttons, function(btn){
+        btn.classList.remove("is-blocked");
+        btn.removeAttribute("data-note");
+        btn.removeAttribute("aria-disabled");
+      });
     }
     var keep = prefer && (!allowed || allowed[prefer]) ? prefer : "";
     if (!keep) {
       Array.prototype.forEach.call(buttons, function(btn){
-        if (!keep && !btn.hidden) keep = btn.getAttribute("data-minute") || "";
+        if (!keep && !btn.classList.contains("is-blocked")) keep = btn.getAttribute("data-minute") || "";
       });
     }
     Array.prototype.forEach.call(buttons, function(btn){
-      btn.classList.toggle("is-on", (btn.getAttribute("data-minute") || "") === keep && !btn.hidden);
+      var minute = btn.getAttribute("data-minute") || "";
+      btn.classList.toggle("is-on", minute === keep && !btn.classList.contains("is-blocked"));
     });
   }
   function hourKey(value){

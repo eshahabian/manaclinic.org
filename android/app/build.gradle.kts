@@ -20,6 +20,7 @@ android {
     productFlavors {
         create("public") {
             dimension = "audience"
+            isDefault = true
         }
         create("staff") {
             dimension = "audience"
