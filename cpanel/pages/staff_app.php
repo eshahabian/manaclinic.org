@@ -760,21 +760,6 @@ if ($section === 'appointments') {
     $prevDay = $selectedDate->modify('-1 day')->format('Y-m-d');
     $nextDay = $selectedDate->modify('+1 day')->format('Y-m-d');
     $weekday = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'][(int) $selectedDate->format('w')];
-    $bookForm = '';
-    if ($canManageApp) {
-        require_once __DIR__ . '/../includes/appointment_session.php';
-        require_once __DIR__ . '/../includes/appointment_payment.php';
-        appointment_expire_unpaid_holds($pdo);
-        $secretaryBookEmbedded = true;
-        $secretaryBookNext = '/app/appointments?day=' . $selectedDay;
-        require __DIR__ . '/secretary/book.php';
-        $bookForm = (string) ($secretaryBookFormHtml ?? '');
-        $GLOBALS['pageHead'] = '<link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">';
-        $GLOBALS['pageScripts'] = (string) ($secretaryBookScripts ?? '');
-    }
-    if ($canManageApp && !function_exists('appointment_time_edit_form_html')) {
-        require_once __DIR__ . '/../includes/appointment_session.php';
-    }
     $rows = [];
     $error = '';
     try {
@@ -787,8 +772,22 @@ if ($section === 'appointments') {
         error_log('staff app appointments: ' . $e->getMessage());
         $error = 'بارگذاری وقت‌ها الان ممکن نیست.';
     }
+    $bookForm = '';
+    if ($canManageApp) {
+        require_once __DIR__ . '/../includes/appointment_payment.php';
+        $secretaryBookEmbedded = true;
+        $secretaryBookNext = '/app/appointments?day=' . $selectedDay;
+        require __DIR__ . '/secretary/book.php';
+        $bookForm = (string) ($secretaryBookFormHtml ?? '');
+        $GLOBALS['pageHead'] = '<link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">';
+        $GLOBALS['pageScripts'] = (string) ($secretaryBookScripts ?? '');
+    }
+    $clinicWide = staff_app_sees_clinic_schedule($user);
     $grouped = [];
     foreach ($rows as $row) {
+        if (!$clinicWide && empty($row['room_only']) && !appointment_list_visible_to_doctor($row)) {
+            continue;
+        }
         $day = substr((string) ($row['starts_at'] ?? ''), 0, 10);
         $grouped[$day][] = $row;
     }
@@ -800,7 +799,7 @@ if ($section === 'appointments') {
       <h2 class="sapp-day">وقت‌های روز</h2>
     <?php else: ?>
       <h1>وقت‌ها</h1>
-      <p class="muted"><?= staff_app_sees_clinic_schedule($user) ? 'وقت‌های کلینیک در روز انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
+      <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک در روز انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
     <?php endif; ?>
     <?php require_once __DIR__ . '/../includes/clinic_excel_reports.php'; ?>
     <?php if (clinic_excel_reports_allowed($user)): ?>
@@ -846,12 +845,12 @@ if ($section === 'appointments') {
                   <details class="name-more">
                     <summary aria-label="توضیحات بیشتر">⋯</summary>
                     <div class="panel" style="margin-top:.45rem;font-size:.82rem;line-height:1.7">
-                      <?php $phone = trim((string) ($row['patient_phone'] ?? '')); ?>
+                      <?php $phone = trim((string) ($row['phone'] ?? '')); ?>
                       <div>تلفن: <?= $phone !== '' ? e($phone) : 'ثبت نشده' ?></div>
                       <div><?= e($detail) ?></div>
                       <?php if ((int) ($row['amount'] ?? 0) > 0): ?>
                         <div>مبلغ: <?= e(format_price((int) $row['amount'])) ?>
-                          <?php if ((string) ($row['pay_ref'] ?? '') === 'LATER'): ?> · پرداخت بعدی<?php elseif ((string) ($row['pay_status'] ?? '') === 'PAID'): ?> · پرداخت شده<?php endif; ?>
+                          <?php if ((string) ($row['ref_id'] ?? '') === 'LATER'): ?> · پرداخت بعدی<?php elseif ((string) ($row['pay_status'] ?? '') === 'PAID'): ?> · پرداخت شده<?php endif; ?>
                         </div>
                       <?php endif; ?>
                       <?php $note = trim((string) ($row['notes'] ?? '')); ?>
@@ -867,7 +866,7 @@ if ($section === 'appointments') {
                   <?= appointment_staff_mark_paid_form_html($row, '/app/appointments?day=' . $selectedDay, '/app/appointments') ?>
                 </details>
               <?php endif; ?>
-              <?php if ($canManageApp && !$roomOnly && trim((string) ($row['id'] ?? '')) !== '' && function_exists('appointment_time_edit_form_html')): ?>
+              <?php if ($canManageApp && !$roomOnly && ($row['status'] ?? '') !== 'CANCELLED' && trim((string) ($row['id'] ?? '')) !== '' && function_exists('appointment_time_edit_form_html')): ?>
                 <details class="appt-one-edit">
                   <summary class="btn btn-outline btn-sm">ویرایش</summary>
                   <div style="margin-top:.55rem">

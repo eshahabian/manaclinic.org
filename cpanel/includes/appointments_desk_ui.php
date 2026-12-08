@@ -8,31 +8,7 @@ require_once __DIR__ . '/availability.php';
 require_once __DIR__ . '/appointment_session.php';
 require_once __DIR__ . '/appointment_cancel.php';
 
-if (function_exists('appointment_restore_auto_cancelled_unpaid')) {
-    appointment_restore_auto_cancelled_unpaid($pdo);
-}
-if (function_exists('appointment_expire_unpaid_holds')) {
-    appointment_expire_unpaid_holds($pdo);
-}
-
-/** میز نوبت مشترک منشی و ادمین */
-if (function_exists('appointment_ensure_room_schema')) {
-    appointment_ensure_room_schema($pdo);
-}
-$roomSql = function_exists('appointment_room_no_sql') ? appointment_room_no_sql('a') : 'NULL AS room_no';
-$rows = $pdo->query("
-  SELECT a.*, pu.name AS patient_name, pu.phone, du.name AS doctor_name,
-         p.id AS payment_id, p.status AS pay_status, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur, p.receipt_path, p.ref_id,
-         cu.name AS actor_name, cu.username AS actor_username, cu.role AS actor_role,
-         {$roomSql}
-  FROM appointments a
-  JOIN users pu ON pu.id = a.patient_id
-  JOIN doctor_profiles dp ON dp.id = a.doctor_id
-  JOIN users du ON du.id = dp.user_id
-  LEFT JOIN payments p ON p.appointment_id = a.id
-  LEFT JOIN users cu ON cu.id = a.created_by_user_id
-  ORDER BY a.starts_at DESC
-")->fetchAll();
+$rows = appointment_list_rows($pdo);
 $deskUser = current_user();
 $unreadSharedAppointments = [];
 if (($deskUser['role'] ?? '') === 'ADMIN' && strtolower((string) ($deskUser['username'] ?? '')) === 'eshahabian') {

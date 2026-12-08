@@ -1,6 +1,51 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/appointment_session.php';
+
+/** Read the website appointment records, optionally scoped to a doctor and a half-open date range. */
+function appointment_list_rows(PDO $pdo, ?string $doctorId = null, ?array $startsBetween = null): array
+{
+    appointment_restore_auto_cancelled_unpaid($pdo);
+    appointment_expire_unpaid_holds($pdo);
+    appointment_ensure_room_schema($pdo);
+
+    $roomSql = appointment_room_no_sql();
+    $sql = "
+      SELECT a.*, pu.name AS patient_name, pu.phone, pu.email, du.name AS doctor_name,
+             p.id AS payment_id, p.status AS pay_status, p.amount, p.amount_usd, p.amount_gbp, p.amount_eur, p.receipt_path, p.ref_id,
+             cu.name AS actor_name, cu.username AS actor_username, cu.role AS actor_role,
+             {$roomSql}
+      FROM appointments a
+      JOIN users pu ON pu.id = a.patient_id
+      JOIN doctor_profiles dp ON dp.id = a.doctor_id
+      JOIN users du ON du.id = dp.user_id
+      LEFT JOIN payments p ON p.appointment_id = a.id
+      LEFT JOIN users cu ON cu.id = a.created_by_user_id
+      WHERE 1 = 1
+    ";
+    $params = [];
+    if ($doctorId !== null) {
+        $sql .= ' AND a.doctor_id = ?';
+        $params[] = $doctorId;
+    }
+    if ($startsBetween !== null) {
+        $sql .= ' AND a.starts_at >= ? AND a.starts_at < ?';
+        array_push($params, ...$startsBetween);
+    }
+    $stmt = $pdo->prepare($sql . ' ORDER BY a.starts_at ASC, a.id ASC');
+    $stmt->execute($params);
+
+    return $stmt->fetchAll();
+}
+
+function appointment_list_visible_to_doctor(array $row): bool
+{
+    return ($row['status'] ?? '') === 'CANCELLED'
+        || !empty($row['_shared_note_unread'])
+        || appointment_is_panel_fixed($row);
+}
+
 /**
  * فیلتر لیست نوبت‌ها با نام/موبایل/ایمیل و تاریخ میلادی Y-m-d
  *

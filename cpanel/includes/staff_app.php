@@ -1896,67 +1896,20 @@ function staff_app_booking_overlaps_appointment(array $booking, array $appt): bo
 /** @return list<array<string, mixed>> */
 function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay = null): array
 {
-    if (!function_exists('clinic_rooms_between') && is_file(__DIR__ . '/clinic_rooms.php')) {
-        require_once __DIR__ . '/clinic_rooms.php';
-    }
-    if (!function_exists('appointment_ensure_room_schema') && is_file(__DIR__ . '/appointment_session.php')) {
-        require_once __DIR__ . '/appointment_session.php';
-    }
-    if (function_exists('appointment_ensure_room_schema')) {
-        appointment_ensure_room_schema($pdo);
-    } elseif (function_exists('ensure_clinic_rooms_schema')) {
-        ensure_clinic_rooms_schema($pdo);
-    }
-    if (function_exists('appointment_restore_auto_cancelled_unpaid')) {
-        try {
-            appointment_restore_auto_cancelled_unpaid($pdo);
-        } catch (Throwable $ignored) {
-        }
-    }
+    require_once __DIR__ . '/appointment_list_helpers.php';
+
     [$from, $to] = staff_app_schedule_bounds();
     if ($selectedDay !== null) {
         $day = staff_app_schedule_selected_day($selectedDay);
         $from = $day->format('Y-m-d 00:00:00');
         $to = $day->modify('+1 day')->format('Y-m-d 00:00:00');
     }
-    $params = [$from, $to];
-    $doctorSql = '';
-    $profileId = '';
     $clinicWide = staff_app_sees_clinic_schedule($user);
-    if (!$clinicWide) {
-        $profileId = staff_app_doctor_profile_id($pdo, (string) ($user['id'] ?? ''));
-        if ($profileId === '') {
-            return [];
-        }
-        $doctorSql = ' AND a.doctor_id = ?';
-        $params[] = $profileId;
+    $profileId = $clinicWide ? null : staff_app_doctor_profile_id($pdo, (string) ($user['id'] ?? ''));
+    if ($profileId === '') {
+        return [];
     }
-    $stmt = $pdo->prepare("
-      SELECT a.*,
-             pu.name AS patient_name, du.name AS doctor_name,
-             COALESCE((SELECT rb.room_no FROM clinic_room_bookings rb
-               WHERE rb.appointment_id = a.id
-               ORDER BY rb.starts_at DESC LIMIT 1), a.room_no) AS room_no,
-             pu.phone AS patient_phone,
-             (SELECT p.status FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS pay_status,
-             (SELECT p.amount FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS amount,
-             (SELECT p.amount_usd FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS amount_usd,
-             (SELECT p.amount_gbp FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS amount_gbp,
-             (SELECT p.amount_eur FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS amount_eur,
-             (SELECT p.receipt_path FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS receipt_path,
-             (SELECT p.ref_id FROM payments p WHERE p.appointment_id = a.id LIMIT 1) AS pay_ref
-      FROM appointments a
-      JOIN users pu ON pu.id = a.patient_id
-      JOIN doctor_profiles dp ON dp.id = a.doctor_id
-      JOIN users du ON du.id = dp.user_id
-      WHERE a.starts_at >= ? AND a.starts_at < ?
-        AND a.status <> 'CANCELLED'
-        {$doctorSql}
-      ORDER BY a.starts_at ASC
-      LIMIT 300
-    ");
-    $stmt->execute($params);
-    $rows = $stmt->fetchAll() ?: [];
+    $rows = appointment_list_rows($pdo, $profileId, [$from, $to]);
 
     $bookings = [];
     if (function_exists('clinic_rooms_between')) {
@@ -1987,11 +1940,11 @@ function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay 
 
     foreach ($bookings as $booking) {
         $bookingId = (string) ($booking['id'] ?? '');
-        if ($bookingId === '' || isset($used[$bookingId])) {
+        if ($bookingId === '' || isset($used[$bookingId]) || trim((string) ($booking['appointment_id'] ?? '')) !== '') {
             continue;
         }
         $bookingDoctor = trim((string) ($booking['doctor_id'] ?? ''));
-        if (!$clinicWide && ($profileId === '' || $bookingDoctor !== $profileId)) {
+        if ($profileId !== null && $bookingDoctor !== $profileId) {
             continue;
         }
         $label = function_exists('clinic_room_purpose') ? clinic_room_purpose($booking) : trim((string) ($booking['title'] ?? ''));
