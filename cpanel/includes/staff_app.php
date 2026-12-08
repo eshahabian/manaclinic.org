@@ -1894,7 +1894,7 @@ function staff_app_booking_overlaps_appointment(array $booking, array $appt): bo
 }
 
 /** @return list<array<string, mixed>> */
-function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay = null): array
+function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay = null, ?string $selectedDoctorId = null): array
 {
     require_once __DIR__ . '/appointment_list_helpers.php';
 
@@ -1905,7 +1905,7 @@ function staff_app_appointment_rows(PDO $pdo, array $user, ?string $selectedDay 
         $to = $day->modify('+1 day')->format('Y-m-d 00:00:00');
     }
     $clinicWide = staff_app_sees_clinic_schedule($user);
-    $profileId = $clinicWide ? null : staff_app_doctor_profile_id($pdo, (string) ($user['id'] ?? ''));
+    $profileId = $clinicWide ? $selectedDoctorId : staff_app_doctor_profile_id($pdo, (string) ($user['id'] ?? ''));
     if ($profileId === '') {
         return [];
     }

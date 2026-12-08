@@ -760,12 +760,31 @@ if ($section === 'appointments') {
     $prevDay = $selectedDate->modify('-1 day')->format('Y-m-d');
     $nextDay = $selectedDate->modify('+1 day')->format('Y-m-d');
     $weekday = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'][(int) $selectedDate->format('w')];
+    $clinicWide = staff_app_sees_clinic_schedule($user);
+    $scheduleDoctors = [];
+    $selectedDoctorId = null;
+    if ($clinicWide) {
+        require_once __DIR__ . '/../includes/secretary_patient.php';
+        $scheduleDoctors = array_column(secretary_active_doctors($pdo), 'name', 'id');
+        $requestedDoctor = $_GET['doctor_id'] ?? '';
+        if (is_string($requestedDoctor) && isset($scheduleDoctors[$requestedDoctor])) {
+            $selectedDoctorId = $requestedDoctor;
+        }
+    }
+    $appointmentDayPath = static function (string $day) use ($selectedDoctorId): string {
+        $params = ['day' => $day];
+        if ($selectedDoctorId !== null) {
+            $params['doctor_id'] = $selectedDoctorId;
+        }
+        return '/app/appointments?' . http_build_query($params);
+    };
+    $currentAppointmentPath = $appointmentDayPath($selectedDay);
     $rows = [];
     $error = '';
     try {
         $rows = appointment_shared_notes_annotate(
             $pdo,
-            staff_app_appointment_rows($pdo, $user, $selectedDay),
+            staff_app_appointment_rows($pdo, $user, $selectedDay, $selectedDoctorId),
             $userId
         );
     } catch (Throwable $e) {
@@ -776,13 +795,12 @@ if ($section === 'appointments') {
     if ($canManageApp) {
         require_once __DIR__ . '/../includes/appointment_payment.php';
         $secretaryBookEmbedded = true;
-        $secretaryBookNext = '/app/appointments?day=' . $selectedDay;
+        $secretaryBookNext = $currentAppointmentPath;
         require __DIR__ . '/secretary/book.php';
         $bookForm = (string) ($secretaryBookFormHtml ?? '');
         $GLOBALS['pageHead'] = '<link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">';
         $GLOBALS['pageScripts'] = (string) ($secretaryBookScripts ?? '');
     }
-    $clinicWide = staff_app_sees_clinic_schedule($user);
     $grouped = [];
     foreach ($rows as $row) {
         if (!$clinicWide && empty($row['room_only']) && !appointment_list_visible_to_doctor($row)) {
@@ -799,16 +817,30 @@ if ($section === 'appointments') {
       <h2 class="sapp-day">وقت‌های روز</h2>
     <?php else: ?>
       <h1>وقت‌ها</h1>
-      <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک در روز انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
+      <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک بر اساس روز و درمانگر انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
     <?php endif; ?>
     <?php require_once __DIR__ . '/../includes/clinic_excel_reports.php'; ?>
     <?php if (clinic_excel_reports_allowed($user)): ?>
       <a class="btn btn-outline" href="<?= e(url('/staff/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
     <?php endif; ?>
+    <?php if ($clinicWide && $scheduleDoctors !== []): ?>
+      <form method="get" action="<?= e(url('/app/appointments')) ?>" style="display:flex;align-items:end;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+        <input type="hidden" name="day" value="<?= e($selectedDay) ?>">
+        <label for="schedule-doctor">درمانگر
+          <select class="input" id="schedule-doctor" name="doctor_id">
+            <option value="">همه درمانگرها</option>
+            <?php foreach ($scheduleDoctors as $doctorId => $doctorName): ?>
+              <option value="<?= e((string) $doctorId) ?>"<?= $selectedDoctorId === (string) $doctorId ? ' selected' : '' ?>><?= e((string) $doctorName) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-outline btn-sm">نمایش وقت‌ها</button>
+      </form>
+    <?php endif; ?>
     <nav class="sapp-daynav" aria-label="انتخاب روز وقت‌ها" style="margin-top:1rem">
-      <a class="sapp-daynav-btn" href="<?= e(url('/app/appointments?day=' . $prevDay)) ?>" aria-label="روز قبل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>
+      <a class="sapp-daynav-btn" href="<?= e(url($appointmentDayPath($prevDay))) ?>" aria-label="روز قبل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>
       <strong class="sapp-daynav-date sapp-schedule-date"><span><?= e($weekday . ' · ' . to_jalali_label($selectedDay)) ?><?= in_array(true, array_column($rows, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?></span><bdi dir="ltr"><?= e($selectedDate->format('j F Y')) ?></bdi></strong>
-      <a class="sapp-daynav-btn" href="<?= e(url('/app/appointments?day=' . $nextDay)) ?>" aria-label="روز بعد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></a>
+      <a class="sapp-daynav-btn" href="<?= e(url($appointmentDayPath($nextDay))) ?>" aria-label="روز بعد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></a>
     </nav>
     <?php if ($error !== ''): ?>
       <p><?= e($error) ?></p>
@@ -824,7 +856,10 @@ if ($section === 'appointments') {
               $mode = (string) ($row['session_mode'] ?? '') === 'ONLINE' ? 'آنلاین' : 'حضوری';
               $who = trim((string) ($row['patient_name'] ?? ''));
               $doctorName = trim((string) ($row['doctor_name'] ?? ''));
-              $whoLine = $who !== '' && $doctorName !== '' ? $who . ' · ' . $doctorName : ($who !== '' ? $who : $doctorName);
+              $whoLine = implode(' · ', array_filter([
+                  $who !== '' ? 'مراجع: ' . $who : '',
+                  $doctorName !== '' ? 'درمانگر: ' . $doctorName : '',
+              ]));
               $roomLabel = trim((string) ($row['room_label'] ?? ''));
               if ($roomOnly && $whoLine === '') {
                   $whoLine = $roomLabel !== '' ? $roomLabel : 'رزرو اتاق';
@@ -863,14 +898,14 @@ if ($section === 'appointments') {
               <?php if ($canManageApp && !$roomOnly && appointment_staff_can_mark_paid($row)): ?>
                 <details class="appt-one-edit">
                   <summary class="btn btn-outline btn-sm">ثبت پرداخت رزرو موقت</summary>
-                  <?= appointment_staff_mark_paid_form_html($row, '/app/appointments?day=' . $selectedDay, '/app/appointments') ?>
+                  <?= appointment_staff_mark_paid_form_html($row, $currentAppointmentPath, '/app/appointments') ?>
                 </details>
               <?php endif; ?>
               <?php if ($canManageApp && !$roomOnly && ($row['status'] ?? '') !== 'CANCELLED' && trim((string) ($row['id'] ?? '')) !== '' && function_exists('appointment_time_edit_form_html')): ?>
                 <details class="appt-one-edit">
                   <summary class="btn btn-outline btn-sm">ویرایش</summary>
                   <div style="margin-top:.55rem">
-                    <?= appointment_time_edit_form_html($row, '/app/appointments?day=' . $selectedDay) ?>
+                    <?= appointment_time_edit_form_html($row, $currentAppointmentPath) ?>
                   </div>
                 </details>
               <?php endif; ?>
