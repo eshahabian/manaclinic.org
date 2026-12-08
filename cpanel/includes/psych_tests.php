@@ -99,12 +99,27 @@ function psych_tests_catalog(): array
             'duration' => '۱۰ دقیقه',
             'ready' => false,
         ],
+        [
+            'slug' => 'couples',
+            'title' => 'آزمون زوج‌درمانی',
+            'abbr' => 'میان ما',
+            'category' => 'رابطه',
+            'description' => 'آزمون شناخت زوجین در سایت میان ما.',
+            'duration' => '',
+            'external_url' => 'https://miyanema.ir/',
+            'ready' => false,
+        ],
     ];
     foreach ($tests as &$item) {
+        $item['image'] = '/assets/img/tests/' . $item['slug'] . '.webp';
+        if (!empty($item['external_url'])) {
+            $item['enabled'] = false;
+            $item['ready'] = false;
+            continue;
+        }
         $item['enabled'] = psych_assessment_enabled($item['slug']);
         $item['ready'] = $item['enabled'] && ($item['slug'] === 'bdi'
             ? bdi_licensed_form() !== null : psych_assessment_form($item['slug']) !== null);
-        $item['image'] = '/assets/img/tests/' . $item['slug'] . '.webp';
     }
     unset($item);
     return $tests;

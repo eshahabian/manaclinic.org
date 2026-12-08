@@ -82,7 +82,7 @@ try {
 }
 
 foreach (psych_tests_catalog() as $test) {
-    if (empty($test['ready'])) {
+    if (empty($test['ready']) || !empty($test['external_url'])) {
         continue;
     }
     $urls[] = [

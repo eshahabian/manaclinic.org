@@ -12,6 +12,12 @@ if (!$test) {
     exit;
 }
 
+$externalTarget = (string) ($test['external_url'] ?? '');
+if (preg_match('#^https://#i', $externalTarget) === 1) {
+    header('Location: ' . $externalTarget, true, 302);
+    exit;
+}
+
 $testsSidebarActive = $test['slug'];
 if (empty($test['ready'])) {
     $pageRobots = 'noindex,follow';
