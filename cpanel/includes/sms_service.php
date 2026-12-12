@@ -397,7 +397,7 @@ function sms_queue_extended(PDO $pdo, ?string $phone, string $body, string $kind
     $phone = sms_iran_mobile((string) $phone);
     $body = trim($body);
     if ($phone === null || $body === '') return false;
-    $maxLen = in_array($kind, ['doctor_daily_digest', 'therapist_copy', 'workshop_presenter', 'workshop_presenter_copy'], true) ? 1200 : 500;
+    $maxLen = in_array($kind, ['doctor_daily_digest', 'therapist_copy', 'workshop_presenter', 'workshop_presenter_copy', 'weekly_doctor_report'], true) ? 1200 : 500;
     if (mb_strlen($body) > $maxLen) {
         $body = mb_substr($body, 0, $maxLen - 3) . '…';
     }

@@ -35,7 +35,8 @@ function weekly_doctor_sms_bodies(iterable $doctors): array
     foreach ($doctors as $doctor) {
         $name = trim(preg_replace('/\s+/u', ' ', (string) $doctor['name']));
         $line = $name . '، ' . $doctor['patients'] . ' مراجعه‌کننده و ' . $doctor['cancellations'] . ' کنسلی';
-        if (mb_strlen($body . "\n" . $line) > 500) {
+        // Same ceiling as the outbox insert, so a normal staff list stays one message.
+        if (mb_strlen($body . "\n" . $line) > 1200) {
             $bodies[] = $body;
             $body = $header;
         }
@@ -54,13 +55,19 @@ function weekly_doctor_sms_queue(PDO $pdo): void
 
     $phones = weekly_doctor_sms_phones($pdo);
     if ($phones === []) return;
+    // Held visits stay CONFIRMED after the start time; nothing marks them COMPLETED.
+    // Expired unpaid holds and rejected requests are not a کنسلی.
     $query = $pdo->prepare("SELECT u.name,
-        COUNT(DISTINCT CASE WHEN a.status = 'COMPLETED' THEN a.patient_id END) AS patients,
-        COUNT(CASE WHEN a.status = 'CANCELLED' THEN 1 END) AS cancellations
+        COUNT(DISTINCT CASE WHEN a.status IN ('CONFIRMED', 'COMPLETED') THEN a.patient_id END) AS patients,
+        COUNT(CASE WHEN a.status = 'CANCELLED'
+            AND COALESCE(a.cancel_reason, '') NOT IN ('unpaid_timeout', 'rejected') THEN 1 END) AS cancellations
         FROM doctor_profiles dp
         JOIN users u ON u.id = dp.user_id
         LEFT JOIN appointments a ON a.doctor_id = dp.id AND a.starts_at >= ? AND a.starts_at < ?
-            AND a.status IN ('COMPLETED', 'CANCELLED')
+            AND (
+                a.status IN ('CONFIRMED', 'COMPLETED')
+                OR (a.status = 'CANCELLED' AND COALESCE(a.cancel_reason, '') NOT IN ('unpaid_timeout', 'rejected'))
+            )
         WHERE u.role = 'DOCTOR'
             AND ((dp.is_active = 1 AND dp.is_approved = 1 AND COALESCE(u.is_disabled,0)=0) OR a.id IS NOT NULL)
         GROUP BY dp.id, u.name
