@@ -60,7 +60,7 @@ ob_start();
         </div>
         <figure class="mana-couples-visual">
           <img src="<?= e(url($homeLatestCouples['image'] ?? $homeLearningCatalog['couples-therapy']['image'])) ?>" alt="<?= e($homeLatestCouples['image_alt'] ?? $homeLearningCatalog['couples-therapy']['image_alt']) ?>" width="1536" height="1024" loading="lazy" decoding="async">
-          <figcaption>اعتماد، با رفتارهای قابل‌اتکا ساخته می‌شود.</figcaption>
+          <figcaption>حس مهم‌نبودن، همیشه با قصد طرف مقابل یکی نیست.</figcaption>
         </figure>
       </a>
 

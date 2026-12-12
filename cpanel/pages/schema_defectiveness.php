@@ -48,7 +48,7 @@ ob_start();
     <p>اگر این ترس مرتب رابطه، کار یا جرئت دیده‌شدن را مختل می‌کند، ارزیابی روان‌شناختی می‌تواند کمک کند خطاهای قابل‌اصلاح از باور «ذاتاً نقص دارم» جدا شوند. در طرح‌واره‌درمانی، روش‌ها بسته به ارزیابی فرد انتخاب می‌شوند و زمان یا نتیجه برای همه یکسان نیست. <a href="https://schematherapysociety.org/Techniques">روش‌های طرح‌واره‌درمانی</a></p>
     <p>این صفحه جای ارزیابی فردی را نمی‌گیرد. <a class="learning-link" href="<?= e(url('/doctors')) ?>">آشنایی با درمانگران مانا ←</a></p>
   </section>
-  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/3')) ?>">طرح‌وارهٔ ۳</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a></nav>
+  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/3')) ?>">طرح‌وارهٔ ۳</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a><a href="<?= e(url('/learn/schemas/5')) ?>">طرح‌وارهٔ ۵</a></nav>
 </article>
 <?php
 $content = ob_get_clean();
