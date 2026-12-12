@@ -17,9 +17,13 @@ function learning_sms_new_episodes(): array
                 || !is_file(__DIR__ . '/../pages/' . $lesson['template'])) {
                 continue;
             }
-            // One Persian SMS is 70 characters. The full title made the couples notice
-            // arrive as two messages and pushed the schema notice over that line too.
-            $episodes[$slug . ':' . $number] = 'مانا کلینیک: درس جدید ' . $name . ' منتشر شد.';
+            // One Persian SMS is 70 characters. The full lesson title crossed that line.
+            $topic = $slug === 'schemas'
+                ? (mana_schema_names()[(int) $lesson['episode']] ?? $name)
+                : $name;
+            $episodes[$slug . ':' . $number] = $slug === 'schemas'
+                ? 'مانا کلینیک: طرح‌واره ' . $topic
+                : 'مانا کلینیک: درس جدید ' . $topic . ' منتشر شد.';
         }
     }
     return $episodes;
