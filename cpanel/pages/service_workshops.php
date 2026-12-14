@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$pageTitle = 'کارگاه‌ها و دوره‌های آموزشی | مانا کلینیک';
+$pageTitle = 'کارگاه‌ها و دوره‌های روانشناسی در سعادت‌آباد | مانا کلینیک';
 $pageDescription = 'کارگاه‌ها و دوره‌های آموزشی مانا کلینیک سعادت‌آباد: یادگیری مهارت‌های روان‌شناختی، ارتباطی و رشد فردی. برنامه‌های پیش رو و ثبت‌نام آنلاین.';
 $pageCanonical = url('/services/workshops');
 $pageKeywords = 'کارگاه روانشناسی, دوره آموزشی, مهارت ارتباطی, مانا کلینیک سعادت آباد';
@@ -34,7 +34,7 @@ ob_start();
       <img src="<?= e($heroImage) ?>" alt="تمرین گروهی در کارگاه روانشناسی" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async">
     </figure>
     <p class="services-kicker"><span>خدمات ما</span></p>
-    <h1>کارگاه‌ها و دوره‌های آموزشی</h1>
+    <h1>کارگاه‌ها و دوره‌های روانشناسی</h1>
     <p class="services-lead">فرصتی برای یادگیری، تجربه و رشد در کنار دیگران</p>
   </header>
 
@@ -65,6 +65,11 @@ ob_start();
     <?= service_upcoming_banners_html($pdo, 'workshops') ?>
 
     <?= service_questions_section_html($pdo, 'workshops') ?>
+
+    <section>
+      <h2>کارگاه گروهی یا جلسه خصوصی؟</h2>
+      <p>در کارگاه، موضوع از پیش مشخص است و شرکت‌کنندگان روی یک مهارت مشترک کار می‌کنند. اگر می‌خواهید زمان جلسه به شرایط شخصی شما اختصاص پیدا کند، <a href="<?= e(url('/services/individual')) ?>">مشاوره فردی</a> را بررسی کنید. برای گفت‌وگوی مشترک درباره رابطه خودتان، با روند <a href="<?= e(url('/services/couples')) ?>">زوج‌درمانی</a> آشنا شوید.</p>
+    </section>
 
     <?= service_related_articles_html($pdo, 'workshops') ?>
   </article>

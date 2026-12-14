@@ -90,6 +90,11 @@ ob_start();
 
     <?= service_local_booking_html('خانواده‌درمانی', $doctorsHref) ?>
 
+    <section>
+      <h2>جلسه خانواده یا مشاوره کودک و نوجوان؟</h2>
+      <p>برای انتخاب جلسه، به این فکر کنید که می‌خواهید چه چیزی تغییر کند. اگر دغدغه اصلی تجربه فرزندتان در مدرسه یا ارتباط او با همسالان است، <a href="<?= e(url('/services/child')) ?>">مشاوره کودک و نوجوان</a> را بررسی کنید. اگر اختلاف بیشتر میان دو همسر است، درباره <a href="<?= e(url('/services/couples')) ?>">زوج‌درمانی</a> بخوانید.</p>
+    </section>
+
     <?= service_related_articles_html($pdo, 'family') ?>
   </article>
   </div>

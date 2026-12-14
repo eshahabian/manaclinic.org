@@ -139,6 +139,15 @@ ob_start();
   <div class="panel article-body" style="margin-top:2rem;max-width:48rem;line-height:1.9" itemprop="articleBody">
     <?= rich_html_for_display($article['content']) ?>
   </div>
+  <?php $serviceKeys = article_service_tags($article); ?>
+  <?php if ($serviceKeys !== []): ?>
+    <section class="clinic-match" aria-labelledby="article-services-title">
+      <h2 id="article-services-title">خدمات مرتبط با این مقاله</h2>
+      <?php foreach ($serviceKeys as $key): ?>
+        <a class="doctor-chip" href="<?= e(url('/services/' . $key)) ?>"><?= e(article_service_tag_options()[$key]) ?></a>
+      <?php endforeach; ?>
+    </section>
+  <?php endif; ?>
   <?= clinic_related_block_html($matchDoctors, $matchHeading, $matchHref) ?>
   <?php if ($relatedArts !== []): ?>
     <section class="clinic-match" aria-labelledby="rel-arts-h">

@@ -36,7 +36,7 @@ ob_start();
       <img src="<?= e($heroImage) ?>" alt="گفت‌وگو و بازی کودک با درمانگر خانم" width="1600" height="900" loading="eager" fetchpriority="high" decoding="async">
     </figure>
     <p class="services-kicker"><span>خدمات ما</span></p>
-    <h1>کودک و نوجوان</h1>
+    <h1>مشاوره کودک و نوجوان</h1>
   </header>
 
   <div class="service-detail-layout">
@@ -89,6 +89,11 @@ ob_start();
     <?= service_questions_section_html($pdo, 'child') ?>
 
     <?= service_local_booking_html('مشاوره کودک و نوجوان', $doctorsHref) ?>
+
+    <section>
+      <h2>برای گفت‌وگو با روان‌شناس کودک چه آماده کنیم؟</h2>
+      <p>یک نمونه از موقعیتی را که نگرانتان کرده یادداشت کنید. چه اتفاقی افتاد، کودک چه گفت و بزرگ‌ترها چگونه پاسخ دادند؟ اگر پرسش شما درباره سنجش توجه یا توانایی‌های شناختی است، راهنمای <a href="<?= e(url('/services/assessments')) ?>">ارزیابی روان‌شناختی</a> را ببینید. برای بررسی تعامل چند عضو خانواده هم می‌توانید با <a href="<?= e(url('/services/family')) ?>">خانواده‌درمانی</a> آشنا شوید.</p>
+    </section>
 
     <?= service_related_articles_html($pdo, 'child') ?>
   </article>
