@@ -86,8 +86,18 @@
   document.addEventListener("click", function (e) {
     if (!pick.contains(e.target)) close();
   });
-  if (window.location.hash === "#collaborate-request") {
-    choose("collab", "درخواست همکاری");
+  function openFromHash() {
+    if (window.location.hash === "#collaborate-request") {
+      choose("collab", "درخواست همکاری");
+      return;
+    }
+    if (window.location.hash === "#consult-request") {
+      choose("consult", "درخواست مشاوره");
+      var name = document.getElementById("footer-request-consult-name");
+      if (name) name.focus({ preventScroll: true });
+    }
   }
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
 })();
 </script>

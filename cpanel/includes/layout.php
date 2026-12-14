@@ -383,7 +383,7 @@ if ($user) {
         </a>
       </div>
       <?php if (!$footerHideConsult): ?>
-      <div>
+      <div id="consult-request">
         <p class="footer-title">ثبت درخواست</p>
         <p class="footer-consult-lead muted">نوع درخواست را انتخاب کنید؛ در اولین فرصت با شما تماس می‌گیریم.</p>
         <?php
