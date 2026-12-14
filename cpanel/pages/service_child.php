@@ -40,12 +40,15 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'child'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#guide', 'label' => 'پیش از جلسه'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
       ['href' => '#booking', 'label' => 'نوبت'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -86,16 +89,16 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_questions_section_html($pdo, 'child') ?>
-
-    <?= service_local_booking_html('مشاوره کودک و نوجوان', $doctorsHref) ?>
-
-    <section>
+    <section id="guide">
       <h2>برای گفت‌وگو با روان‌شناس کودک چه آماده کنیم؟</h2>
       <p>یک نمونه از موقعیتی را که نگرانتان کرده یادداشت کنید. چه اتفاقی افتاد، کودک چه گفت و بزرگ‌ترها چگونه پاسخ دادند؟ اگر پرسش شما درباره سنجش توجه یا توانایی‌های شناختی است، راهنمای <a href="<?= e(url('/services/assessments')) ?>">ارزیابی روان‌شناختی</a> را ببینید. برای بررسی تعامل چند عضو خانواده هم می‌توانید با <a href="<?= e(url('/services/family')) ?>">خانواده‌درمانی</a> آشنا شوید.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'child') ?>
+    <?= service_questions_section_html($pdo, 'child') ?>
+
+    <?= service_local_booking_html('مشاوره کودک و نوجوان', $doctorsHref) ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>

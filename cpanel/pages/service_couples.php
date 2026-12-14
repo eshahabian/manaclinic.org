@@ -48,12 +48,15 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'couples'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#guide', 'label' => 'راهنمای انتخاب'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
       ['href' => '#booking', 'label' => 'نوبت'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -94,16 +97,16 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_questions_section_html($pdo, 'couples') ?>
-
-    <?= service_local_booking_html('زوج‌درمانی', $doctorsHref) ?>
-
-    <section>
+    <section id="guide">
       <h2>زوج‌درمانی یا مشاوره پیش از ازدواج؟</h2>
       <p>اگر هنوز درباره ازدواج تصمیم می‌گیرید و می‌خواهید انتظاراتتان را از زندگی مشترک روشن کنید، صفحه <a href="<?= e(url('/services/premarital')) ?>">مشاوره پیش از ازدواج</a> را بخوانید. اگر مسئله اصلی نحوه گفت‌وگو و حل اختلاف در رابطه فعلی است، می‌توانید آن را در زوج‌درمانی مطرح کنید. برای شروع بدون حضور شریک عاطفی هم امکان <a href="<?= e(url('/services/individual')) ?>">مشاوره فردی</a> وجود دارد.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'couples') ?>
+    <?= service_questions_section_html($pdo, 'couples') ?>
+
+    <?= service_local_booking_html('زوج‌درمانی', $doctorsHref) ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>

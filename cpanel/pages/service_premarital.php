@@ -40,12 +40,15 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'premarital'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#guide', 'label' => 'پیش از جلسه'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
       ['href' => '#booking', 'label' => 'نوبت'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -86,17 +89,17 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_questions_section_html($pdo, 'premarital') ?>
-
-    <?= service_local_booking_html('مشاوره پیش از ازدواج', $doctorsHref) ?>
-
-    <section>
+    <section id="guide">
       <h2>پیش از جلسه اول درباره چه چیزهایی فکر کنیم؟</h2>
       <p>هر کدام جداگانه یک موضوع مورد توافق و یک پرسش باز درباره زندگی مشترک یادداشت کنید. مثلاً دوست دارید خانواده‌ها در تصمیم‌های روزمره چه نقشی داشته باشند؟ اگر بیشتر درگیر نحوه گفت‌وگو هنگام اختلاف هستید، روند <a href="<?= e(url('/services/couples')) ?>">زوج‌درمانی</a> را هم ببینید.</p>
       <p>برای تمرین مهارت‌های ارتباطی در جمع، موضوعات <a href="<?= e(url('/services/workshops')) ?>">کارگاه‌های روانشناسی</a> را هم ببینید.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'premarital') ?>
+    <?= service_questions_section_html($pdo, 'premarital') ?>
+
+    <?= service_local_booking_html('مشاوره پیش از ازدواج', $doctorsHref) ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>

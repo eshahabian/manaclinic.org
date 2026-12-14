@@ -39,10 +39,13 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'workshops'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
+      ['href' => '#guide', 'label' => 'راهنمای انتخاب'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -64,14 +67,14 @@ ob_start();
 
     <?= service_upcoming_banners_html($pdo, 'workshops') ?>
 
-    <?= service_questions_section_html($pdo, 'workshops') ?>
-
-    <section>
+    <section id="guide">
       <h2>کارگاه گروهی یا جلسه خصوصی؟</h2>
       <p>در کارگاه، موضوع از پیش مشخص است و شرکت‌کنندگان روی یک مهارت مشترک کار می‌کنند. اگر می‌خواهید زمان جلسه به شرایط شخصی شما اختصاص پیدا کند، <a href="<?= e(url('/services/individual')) ?>">مشاوره فردی</a> را بررسی کنید. برای گفت‌وگوی مشترک درباره رابطه خودتان، با روند <a href="<?= e(url('/services/couples')) ?>">زوج‌درمانی</a> آشنا شوید.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'workshops') ?>
+    <?= service_questions_section_html($pdo, 'workshops') ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>

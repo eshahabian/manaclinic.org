@@ -47,12 +47,15 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'individual'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#guide', 'label' => 'راهنمای انتخاب'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
       ['href' => '#booking', 'label' => 'نوبت'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -93,16 +96,16 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_questions_section_html($pdo, 'individual') ?>
-
-    <?= service_local_booking_html('مشاوره فردی', $doctorsHref) ?>
-
-    <section>
+    <section id="guide">
       <h2>برای مسائل رابطه، جلسه فردی بگیرم یا مشترک؟</h2>
       <p>اگر می‌خواهید از تجربه‌ها و واکنش‌های خودتان شروع کنید، می‌توانید به‌تنهایی در جلسه فردی شرکت کنید. اگر هر دو نفر می‌خواهید درباره یک اختلاف تکراری گفت‌وگو کنید، <a href="<?= e(url('/services/couples')) ?>">زوج‌درمانی</a> را هم بررسی کنید. برای اختلافی که چند عضو خانواده در آن نقش دارند، با روند <a href="<?= e(url('/services/family')) ?>">خانواده‌درمانی</a> آشنا شوید.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'individual') ?>
+    <?= service_questions_section_html($pdo, 'individual') ?>
+
+    <?= service_local_booking_html('مشاوره فردی', $doctorsHref) ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>

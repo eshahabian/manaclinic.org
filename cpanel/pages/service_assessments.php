@@ -35,11 +35,14 @@ ob_start();
   </header>
 
   <div class="service-detail-layout">
+    <?php $relatedArticlesHtml = service_related_articles_html($pdo, 'assessments'); ?>
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#tests', 'label' => 'آزمون‌ها'],
+      ['href' => '#guide', 'label' => 'راهنمای انتخاب'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ...($relatedArticlesHtml !== '' ? [['href' => '#service-articles-heading', 'label' => 'مقالات مرتبط']] : []),
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -68,14 +71,14 @@ ob_start();
       <a class="btn btn-primary" href="<?= e($testsHref) ?>">مشاهده آزمون‌ها</a>
     </div>
 
-    <?= service_questions_section_html($pdo, 'assessments') ?>
-
-    <section>
+    <section id="guide">
       <h2>آزمون روان‌شناختی یا جلسه مشاوره؟</h2>
       <p>برای انتخاب آزمون، ابتدا مشخص کنید از نتیجه چه می‌خواهید بدانید. اگر می‌خواهید درباره تجربه‌های شخصی یا یک تصمیم دشوار گفت‌وگو کنید، <a href="<?= e(url('/services/individual')) ?>">مشاوره فردی</a> را بررسی کنید. برای پرسش‌هایی درباره رفتار فرزندتان در خانه یا مدرسه، صفحه <a href="<?= e(url('/services/child')) ?>">مشاوره کودک و نوجوان</a> را ببینید.</p>
     </section>
 
-    <?= service_related_articles_html($pdo, 'assessments') ?>
+    <?= service_questions_section_html($pdo, 'assessments') ?>
+
+    <?= $relatedArticlesHtml ?>
   </article>
   </div>
 </div>
