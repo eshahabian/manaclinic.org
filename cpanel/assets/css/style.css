@@ -2035,23 +2035,32 @@ html[data-theme="dark"] .footer-verse-art { filter: invert(1) brightness(.95); }
 .service-detail-page #home-workshop-banners { scroll-margin-top: 5.5rem; }
 .service-detail-layout {
   display: grid;
-  grid-template-columns: 12.5rem minmax(0, 42rem);
+  grid-template-columns: minmax(0, 12.5rem) minmax(0, 42rem);
   justify-content: center;
   gap: 1.5rem 1.75rem;
   align-items: start;
 }
+.service-detail-layout > script { display: none; }
 .service-jump {
   position: sticky;
   top: 5.25rem;
+  z-index: 20;
   display: grid;
+  align-content: start;
   gap: .3rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 12.5rem;
   padding: .7rem;
   border: 1px solid var(--line);
   border-radius: 1rem;
+  background: var(--card);
   background: color-mix(in srgb, var(--card) 92%, transparent);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--fg) 5%, transparent);
 }
 .service-jump a {
   display: block;
+  min-width: 0;
   padding: .4rem .6rem;
   border-radius: .7rem;
   color: var(--fg);
@@ -2067,11 +2076,12 @@ html[data-theme="dark"] .footer-verse-art { filter: invert(1) brightness(.95); }
   color: var(--primary-dark);
 }
 @media (max-width: 860px) {
-  .service-detail-layout { grid-template-columns: 1fr; }
+  .service-detail-layout { grid-template-columns: minmax(0, 1fr); }
   .service-jump {
     top: 4.15rem;
     z-index: 25;
     display: flex;
+    max-width: none;
     gap: .35rem;
     overflow-x: auto;
     margin-bottom: .35rem;

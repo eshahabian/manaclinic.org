@@ -278,7 +278,7 @@ function service_upcoming_banners(PDO $pdo, string $serviceKey): array
 
 function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
 {
-    $GLOBALS['pageScripts'] = '<script src="' . e(url('/assets/js/home-workshop-banners.js')) . '?v=20260915a"></script>';
+    $GLOBALS['pageScripts'] = ($GLOBALS['pageScripts'] ?? '') . '<script src="' . e(url('/assets/js/home-workshop-banners.js')) . '?v=20260915a"></script>';
     $workshopBanners = service_upcoming_banners($pdo, $serviceKey);
     ob_start();
     ?>
@@ -377,40 +377,42 @@ function service_jump_nav(array $links): string
         <a href="<?= e($item['href']) ?>"><?= e($item['label']) ?></a>
       <?php endforeach; ?>
     </nav>
-    <script>
-    (function () {
-      var nav = document.currentScript && document.currentScript.previousElementSibling;
-      if (!nav || !nav.classList.contains('service-jump')) return;
-      var pairs = [];
-      nav.querySelectorAll('a[href^="#"]').forEach(function (link) {
-        var el = document.getElementById(link.getAttribute('href').slice(1));
-        if (!el) return;
-        pairs.push({ link: link, el: el });
-        link.addEventListener('click', function (event) {
-          event.preventDefault();
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
-        });
-      });
-      if (!pairs.length) return;
-      function mark() {
-        var line = window.scrollY + 130;
-        var current = pairs[0];
-        pairs.forEach(function (pair) {
-          if (pair.el.getBoundingClientRect().top + window.scrollY <= line) current = pair;
-        });
-        pairs.forEach(function (pair) {
-          var on = pair === current;
-          pair.link.classList.toggle('is-current', on);
-          if (on) pair.link.setAttribute('aria-current', 'location');
-          else pair.link.removeAttribute('aria-current');
-        });
-      }
-      mark();
-      window.addEventListener('scroll', mark, { passive: true });
-    })();
-    </script>
     <?php
+    $GLOBALS['pageScripts'] = ($GLOBALS['pageScripts'] ?? '') . <<<'HTML'
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var nav = document.querySelector('.service-detail-layout > .service-jump');
+  if (!nav) return;
+  var pairs = [];
+  nav.querySelectorAll('a[href^="#"]').forEach(function (link) {
+    var el = document.getElementById(link.getAttribute('href').slice(1));
+    if (!el) return;
+    pairs.push({ link: link, el: el });
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+    });
+  });
+  if (!pairs.length) return;
+  function mark() {
+    var line = window.scrollY + 130;
+    var current = pairs[0];
+    pairs.forEach(function (pair) {
+      if (pair.el.getBoundingClientRect().top + window.scrollY <= line) current = pair;
+    });
+    pairs.forEach(function (pair) {
+      var on = pair === current;
+      pair.link.classList.toggle('is-current', on);
+      if (on) pair.link.setAttribute('aria-current', 'location');
+      else pair.link.removeAttribute('aria-current');
+    });
+  }
+  mark();
+  window.addEventListener('scroll', mark, { passive: true });
+});
+</script>
+HTML;
 
     return (string) ob_get_clean();
 }
