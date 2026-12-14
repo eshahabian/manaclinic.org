@@ -473,13 +473,11 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
     <section class="service-detail-faq" id="questions" aria-labelledby="service-questions-heading">
       <h2 id="service-questions-heading">پرسش و پاسخ <?= e($meta['label']) ?></h2>
       <p class="muted">پرسش‌های زیر نمونه‌هایی از سؤال‌های پرتکرار همین موضوع است. پرسش تازه بعد از تأیید کلینیک در همین صفحه دیده می‌شود.</p>
-      <?php if ($moderator): ?>
+      <?php if ($moderator && $pending === []): ?>
+        <p class="muted">پرسش تازه‌ای در انتظار تأیید نیست.</p>
+      <?php endif; ?>
+      <?php if ($moderator && $pending !== []): ?>
         <div class="service-questions-mod">
-          <h3>بررسی پرسش‌ها</h3>
-          <p class="muted">فقط عماد شهابیان و عطیه گارسچی پرسش را تأیید یا پنهان می‌کنند و پاسخ می‌نویسند.</p>
-          <?php if ($pending === []): ?>
-            <p class="muted">پرسش تازه‌ای در انتظار تأیید نیست.</p>
-          <?php endif; ?>
           <?php foreach ($pending as $row): ?>
             <?php service_question_moderator_card($serviceKey, $row, true); ?>
           <?php endforeach; ?>
