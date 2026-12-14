@@ -29,7 +29,7 @@ function service_question_moderator(?array $user): bool
         return true;
     }
     $username = strtolower(trim((string) ($user['username'] ?? '')));
-    if ($username === 'eshahabian' || $username === 'garsichi') {
+    if (in_array($username, ['eshahabian', 'atieh', 'garsichi'], true)) {
         return true;
     }
     $name = (string) ($user['name'] ?? '');
@@ -300,7 +300,14 @@ function service_question_submit(PDO $pdo, string $serviceKey, string $question,
 
 function service_question_notify(PDO $pdo, string $serviceKey, string $questionId): void
 {
-    if (!function_exists('sms_send_immediate') || !function_exists('sms_connection_ready') || !function_exists('sms_template_render')) {
+    $meta = service_question_services()[$serviceKey] ?? null;
+    if ($meta === null) {
+        return;
+    }
+    if (!function_exists('sms_send_immediate')) {
+        require_once __DIR__ . '/sms_service.php';
+    }
+    if (!function_exists('sms_send_immediate') || !function_exists('sms_connection_ready')) {
         return;
     }
     try {
@@ -310,41 +317,47 @@ function service_question_notify(PDO $pdo, string $serviceKey, string $questionI
         if (function_exists('ensure_users_disabled_schema')) {
             ensure_users_disabled_schema($pdo);
         }
-        $meta = service_question_services()[$serviceKey] ?? null;
-        if ($meta === null) {
-            return;
-        }
-        $body = sms_template_render($pdo, 'service_question', [
-            'page' => $meta['label'],
-            'url' => seo_absolute_url($meta['path']) . '#questions',
-        ]);
-        if ($body === '') {
-            return;
+        $page = $meta['label'];
+        $body = function_exists('sms_template_render')
+            ? sms_template_render($pdo, 'service_question', [
+                'page' => $page,
+                'url' => function_exists('seo_absolute_url') ? seo_absolute_url($meta['path']) . '#questions' : $meta['path'],
+            ])
+            : '';
+        if ($body === '' || !str_contains($body, $page)) {
+            $body = 'مانا کلینیک: پرسش تازه در بخش ' . $page . ' ثبت شد.';
         }
         $rows = $pdo->query("
           SELECT id, phone, username, name
           FROM users
           WHERE COALESCE(is_disabled,0)=0
             AND (
-              LOWER(username)='eshahabian'
+              LOWER(username) IN ('eshahabian', 'atieh', 'garsichi')
               OR (name LIKE '%عماد%' AND name LIKE '%شهابیان%')
               OR name LIKE '%گارسچی%'
               OR name LIKE '%گرسچی%'
             )
         ")->fetchAll() ?: [];
+        $sent = 0;
         foreach ($rows as $row) {
             if (!service_question_moderator($row)) {
                 continue;
             }
-            sms_send_immediate(
+            $result = sms_send_immediate(
                 $pdo,
                 (string) ($row['phone'] ?? ''),
                 $body,
                 'service_question',
                 'service-question:' . $questionId . ':' . (string) ($row['id'] ?? ''),
                 date('Y-m-d H:i:s', time() + 3 * 86400),
-                ['entity' => 'service_question', 'id' => $questionId, 'service' => $serviceKey]
+                ['entity' => 'service_question', 'id' => $questionId, 'service' => $serviceKey, 'page' => $page]
             );
+            if (!empty($result['ok'])) {
+                $sent++;
+            }
+        }
+        if ($sent === 0) {
+            error_log('service question sms not sent for ' . $serviceKey);
         }
     } catch (Throwable $e) {
         error_log('service question sms failed');
@@ -549,8 +562,10 @@ function service_question_moderator_card(string $serviceKey, array $row, bool $p
       <?php endif; ?>
       <label class="label" for="service-answer-<?= e($id) ?>">پاسخ کلینیک</label>
       <textarea class="input" id="service-answer-<?= e($id) ?>" name="answer" maxlength="2000" rows="4"><?= e((string) ($row['answer'] ?? '')) ?></textarea>
-      <button class="btn btn-primary" type="submit" name="intent" value="answer"><?= $pending ? 'ثبت پاسخ و نمایش' : 'ذخیره پاسخ' ?></button>
-      <button class="btn btn-outline" type="submit" name="intent" value="hide">برداشتن از صفحه</button>
+      <div class="service-question-actions">
+        <button class="btn btn-primary" type="submit" name="intent" value="answer"><?= $pending ? 'ثبت پاسخ و نمایش' : 'ذخیره پاسخ' ?></button>
+        <button class="btn btn-outline" type="submit" name="intent" value="hide">برداشتن از صفحه</button>
+      </div>
     </form>
     <?php
 }

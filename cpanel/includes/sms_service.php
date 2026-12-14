@@ -26,7 +26,7 @@ function sms_template_catalog(): array
         'therapist_copy'=>['کپی پیام درمانگر برای عماد','{message}'],
         'quiet'=>['پیگیری عدم مراجعه','مانا کلینیک: {message}'],
         'login_otp'=>['کد ورود','کد ورود شما {code}'],
-        'service_question'=>['پرسش تازه در صفحه خدمت','مانا کلینیک: پرسش تازه در صفحه {page} ثبت شد. {url}'],
+        'service_question'=>['پرسش تازه در صفحه خدمت','مانا کلینیک: پرسش تازه در بخش {page} ثبت شد.'],
     ];
 }
 

@@ -2099,6 +2099,14 @@ html[data-theme="dark"] .footer-verse-art { filter: invert(1) brightness(.95); }
 }
 .service-questions-mod h3 { margin: 0 0 .35rem; font-size: 1rem; }
 .service-question-tools .btn { justify-self: start; }
+.service-question-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+.service-question-actions .btn { justify-self: auto; }
 .footer-consult-lead {
   margin: -.35rem 0 .75rem;
   font-size: .86rem;
