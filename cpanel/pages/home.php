@@ -131,7 +131,10 @@ ob_start();
           ['فردی', 'مشاوره فردی', 'شناخت خود، احساسات و چالش‌های روزمره', '/services/individual', 'person'],
           ['رابطه', 'زوج‌درمانی', 'فرصتی برای شنیدن و بهتر فهمیدن یکدیگر', '/services/couples', 'couple'],
           ['رشد', 'کودک و نوجوان', 'همراهی در مسیر رشد و ارتباط با فرزند', '/services/child', 'child'],
-          ['یادگیری', 'کارگاه‌ها و دوره‌ها', 'تمرین مهارت‌های تازه برای زندگی', '/workshops', 'workshop'],
+          ['خانواده', 'خانواده‌درمانی', 'گفت‌وگو درباره اختلاف‌ها و روابط در خانواده', '/services/family', 'family'],
+          ['ازدواج', 'مشاوره پیش از ازدواج', 'شناخت انتظارات و تفاوت‌ها پیش از تصمیم‌گیری', '/services/premarital', 'rings'],
+          ['ارزیابی', 'ارزیابی روان‌شناختی', 'آشنایی با انواع آزمون‌ها و تفسیر نتایج', '/services/assessments', 'test'],
+          ['یادگیری', 'کارگاه‌های روانشناسی', 'تمرین مهارت‌های تازه برای زندگی', '/services/workshops', 'workshop'],
         ] as $service): ?>
           <a class="mana-service-card" href="<?= e(url($service[3])) ?>"><img class="mana-service-image" src="<?= e(url('/assets/img/services/' . $service[4] . '-scene-v2.webp')) ?>" alt="" width="768" height="512" loading="lazy" decoding="async"><span class="mana-service-label"><?= e($service[0]) ?></span><h3><?= e($service[1]) ?></h3><p><?= e($service[2]) ?></p></a>
         <?php endforeach; ?>
