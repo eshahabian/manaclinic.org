@@ -16,6 +16,7 @@ $pageJsonLd = service_detail_json_ld(
     null,
     service_faqs('premarital')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'premarital');
 
 $heroImage = url('/assets/img/services/premarital-hero-v3.webp');
 
@@ -76,6 +77,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('premarital', 'پرسش‌های پرتکرار مشاوره پیش از ازدواج') ?>
+
+    <?= service_questions_section_html($pdo, 'premarital') ?>
 
     <?= service_local_booking_html('مشاوره پیش از ازدواج', $doctorsHref) ?>
 

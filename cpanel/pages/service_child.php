@@ -16,6 +16,7 @@ $pageJsonLd = service_detail_json_ld(
     null,
     service_faqs('child')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'child');
 
 $heroImage = url('/assets/img/services/child-hero-v3.webp');
 
@@ -76,6 +77,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('child', 'پرسش‌های پرتکرار مشاوره کودک و نوجوان') ?>
+
+    <?= service_questions_section_html($pdo, 'child') ?>
 
     <?= service_local_booking_html('مشاوره کودک و نوجوان', $doctorsHref) ?>
 

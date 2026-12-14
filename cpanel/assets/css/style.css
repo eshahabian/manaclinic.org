@@ -2025,6 +2025,18 @@ body.home-workshop-locked { overflow: hidden; }
 }
 html[data-theme="dark"] .footer-verse-art { filter: invert(1) brightness(.95); }
 #consult-request { scroll-margin-top: 5.5rem; }
+#questions { scroll-margin-top: 5.5rem; }
+.service-questions-form,
+.service-question-tools { display: grid; gap: .65rem; margin-top: .85rem; }
+.service-questions-mod {
+  margin: 0 0 1rem;
+  padding: .9rem 1rem 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+.service-questions-mod h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.service-question-tools .btn { justify-self: start; }
 .footer-consult-lead {
   margin: -.35rem 0 .75rem;
   font-size: .86rem;

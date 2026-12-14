@@ -26,6 +26,7 @@ function sms_template_catalog(): array
         'therapist_copy'=>['کپی پیام درمانگر برای عماد','{message}'],
         'quiet'=>['پیگیری عدم مراجعه','مانا کلینیک: {message}'],
         'login_otp'=>['کد ورود','کد ورود شما {code}'],
+        'service_question'=>['پرسش تازه در صفحه خدمت','مانا کلینیک: پرسش تازه در صفحه {page} ثبت شد. {url}'],
     ];
 }
 
@@ -86,12 +87,13 @@ function sms_kind_recipient(string $kind): string
         'workshop_presenter_copy'=>'شخص مشخص: عماد شهابیان (حساب eshahabian)؛ نمونه پیام اجراکننده',
         'quiet'=>'درمانگر مربوط و مدیر برای پیگیری مراجع بدون مراجعه',
         'login_otp'=>'صاحب حساب متناظر با شماره درخواست‌کننده ورود پیامکی',
+        'service_question'=>'عماد شهابیان و عطیه گارسچی؛ فقط وقتی بازدیدکننده در صفحه خدمت پرسش تازه ثبت کند',
     ][$kind] ?? '';
 }
 
 function sms_template_sample_variables(): array
 {
-    return ['datetime'=>'۱۴۰۵/۰۷/۲۹ ۱۳:۰۰','patient'=>'مراجع نمونه','doctor'=>'درمانگر نمونه','workshop'=>'کارگاه نمونه','place'=>'محل نمونه','date'=>'۲۹ مهر','slots'=>'۱۰:۰۰، ۱۳:۰۰','code'=>'123456','message'=>'مانا کلینیک: این یک پیام نمونه برای بررسی متن است.'];
+    return ['datetime'=>'۱۴۰۵/۰۷/۲۹ ۱۳:۰۰','patient'=>'مراجع نمونه','doctor'=>'درمانگر نمونه','workshop'=>'کارگاه نمونه','place'=>'محل نمونه','date'=>'۲۹ مهر','slots'=>'۱۰:۰۰، ۱۳:۰۰','code'=>'123456','message'=>'مانا کلینیک: این یک پیام نمونه برای بررسی متن است.','page'=>'زوج‌درمانی','url'=>'https://manaclinic.org/services/couples#questions'];
 }
 
 /** Dynamic producers keep their original body by default; an override wraps {message}. */

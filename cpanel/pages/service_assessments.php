@@ -16,6 +16,7 @@ $pageJsonLd = service_detail_json_ld(
     null,
     service_faqs('assessments')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'assessments');
 
 ob_start();
 ?>
@@ -59,6 +60,8 @@ ob_start();
     </div>
 
     <?= service_faq_html('assessments', 'پرسش‌های پرتکرار آزمون و ارزیابی') ?>
+
+    <?= service_questions_section_html($pdo, 'assessments') ?>
 
     <?= service_related_articles_html($pdo, 'assessments') ?>
   </article>

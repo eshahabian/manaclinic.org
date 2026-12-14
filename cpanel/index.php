@@ -224,6 +224,7 @@ $routes = [
     'POST /therapist-guide/submit' => 'actions/therapist_guide_submit.php',
     'POST /collaborate' => 'actions/collaborate.php',
     'POST /consult-request' => 'actions/consult_request.php',
+    'POST /services/questions' => 'actions/service_question.php',
     'POST /consult-requests/done' => 'actions/consult_request_done.php',
     'POST /consult-requests/reopen' => 'actions/consult_request_reopen.php',
     'GET /assistant' => 'pages/assistant.php',

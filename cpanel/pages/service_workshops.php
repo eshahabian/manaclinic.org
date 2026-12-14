@@ -15,6 +15,7 @@ $pageJsonLd = service_detail_json_ld(
     null,
     service_faqs('workshops')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'workshops');
 
 $heroImage = url('/assets/img/services/workshops-hero-v3.webp');
 
@@ -99,6 +100,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('workshops', 'پرسش‌های پرتکرار کارگاه و دوره') ?>
+
+    <?= service_questions_section_html($pdo, 'workshops') ?>
 
     <?= service_related_articles_html($pdo, 'workshops') ?>
   </article>

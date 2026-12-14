@@ -16,6 +16,7 @@ $pageJsonLd = service_detail_json_ld(
     null,
     service_faqs('family')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'family');
 
 $heroImage = url('/assets/img/services/family-hero-v3.webp');
 
@@ -76,6 +77,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('family', 'پرسش‌های پرتکرار خانواده‌درمانی') ?>
+
+    <?= service_questions_section_html($pdo, 'family') ?>
 
     <?= service_local_booking_html('خانواده‌درمانی', $doctorsHref) ?>
 

@@ -32,6 +32,7 @@ $pageJsonLd = service_detail_json_ld(
     '/assets/img/services/couples-hero-v3.webp',
     service_faqs('couples')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'couples');
 
 ob_start();
 ?>
@@ -163,6 +164,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('couples', 'پرسش‌های پرتکرار زوج‌درمانی') ?>
+
+    <?= service_questions_section_html($pdo, 'couples') ?>
 
     <?= service_local_booking_html('زوج‌درمانی', $doctorsHref) ?>
 

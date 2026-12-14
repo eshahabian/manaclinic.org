@@ -17,6 +17,7 @@ $pageJsonLd = service_detail_json_ld(
     '/assets/img/services/individual-hero-v3.webp',
     service_faqs('individual')
 );
+$pageJsonLd = service_questions_extend_json_ld($pageJsonLd, $pdo, 'individual');
 
 ob_start();
 ?>
@@ -83,6 +84,8 @@ ob_start();
     </section>
 
     <?= service_faq_html('individual', 'پرسش‌های پرتکرار مشاوره فردی') ?>
+
+    <?= service_questions_section_html($pdo, 'individual') ?>
 
     <?= service_local_booking_html('مشاوره فردی', $doctorsHref) ?>
 

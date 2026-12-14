@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/service_faqs.php';
+require_once __DIR__ . '/service_questions.php';
 
 /**
  * Active, approved doctors whose domains_json includes the given domain key.
