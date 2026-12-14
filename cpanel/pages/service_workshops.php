@@ -39,8 +39,15 @@ ob_start();
     <p class="services-lead">فرصتی برای یادگیری، تجربه و رشد در کنار دیگران</p>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <p>روان‌شناسی فقط به اتاق درمان محدود نمی‌شود. گاهی یک دوره آموزشی، یک گفت‌وگوی گروهی یا تجربه‌ای مشترک با افرادی که دغدغه‌ای مشابه دارند، می‌تواند دریچه تازه‌ای برای شناخت خود و روابطمان باز کند.</p>
       <p>کارگاه‌ها و دوره‌های کلینیک مانا با موضوعات متنوع روان‌شناختی و مهارت‌های فردی و بین‌فردی برگزار می‌شوند؛ برنامه‌هایی که می‌توانند فرصتی برای یادگیری، تمرین و تجربه در فضایی تخصصی و تعاملی باشند.</p>
     </section>
@@ -57,7 +64,7 @@ ob_start();
       <p>هدف این است که آنچه در این برنامه‌ها یاد می‌گیریم، تا حد امکان از فضای کلاس فراتر برود و در زندگی روزمره، روابط و تصمیم‌های ما قابل استفاده باشد.</p>
     </section>
 
-    <section class="service-detail-upcoming-workshops" aria-labelledby="upcoming-workshops-heading">
+    <section class="service-detail-upcoming-workshops" id="programs" aria-labelledby="upcoming-workshops-heading">
       <h2 id="upcoming-workshops-heading">برنامه‌های پیش رو</h2>
       <?php if ($upcomingWorkshops): ?>
         <ul class="service-workshop-list">
@@ -99,12 +106,13 @@ ob_start();
       </p>
     </section>
 
-    <?= service_faq_html('workshops', 'پرسش‌های پرتکرار کارگاه و دوره') ?>
+    <?= service_faq_html('workshops') ?>
 
     <?= service_questions_section_html($pdo, 'workshops') ?>
 
     <?= service_related_articles_html($pdo, 'workshops') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

@@ -61,8 +61,17 @@ ob_start();
     <h1>زوج‌درمانی</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#home-workshop-banners', 'label' => 'برنامه‌ها'],
+      ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+      ['href' => '#booking', 'label' => 'نوبت'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>زوج‌درمانی چیست؟</h2>
       <p>هر رابطه‌ای ممکن است دوره‌هایی از نزدیکی، فاصله، اختلاف و سوءتفاهم را تجربه کند. گاهی تلاش برای حل مشکلات به گفت‌وگوهای تکراری، دلخوری‌های بیشتر یا دور شدن دو نفر از یکدیگر منجر می‌شود.</p>
       <p>زوج‌درمانی فضایی تخصصی برای کمک به زوج‌هاست تا آنچه در رابطه میانشان می‌گذرد را بهتر ببینند، الگوهای تکرارشونده رابطه را بشناسند و راه‌های سالم‌تر و مؤثرتری برای ارتباط و حل تعارض پیدا کنند.</p>
@@ -143,7 +152,7 @@ ob_start();
       </div>
     </div>
 
-    <section class="service-detail-therapists" aria-labelledby="couples-therapists-heading">
+    <section class="service-detail-therapists" id="therapists" aria-labelledby="couples-therapists-heading">
       <h2 id="couples-therapists-heading">متخصصان زوج‌درمانی</h2>
       <p><a href="<?= e($doctorsHref) ?>">معرفی متخصصان کلینیک در حوزه زوج‌درمانی و روابط عاطفی.</a></p>
       <?php if ($domainDoctors): ?>
@@ -163,7 +172,7 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_faq_html('couples', 'پرسش‌های پرتکرار زوج‌درمانی') ?>
+    <?= service_faq_html('couples') ?>
 
     <?= service_questions_section_html($pdo, 'couples') ?>
 
@@ -171,6 +180,7 @@ ob_start();
 
     <?= service_related_articles_html($pdo, 'couples') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

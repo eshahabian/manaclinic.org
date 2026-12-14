@@ -39,8 +39,16 @@ ob_start();
     <h1>مشاوره پیش از ازدواج</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+      ['href' => '#booking', 'label' => 'نوبت'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>پیش از ازدواج چه چیزهایی را بهتر است درباره رابطه‌مان بدانیم؟</h2>
       <p>تصمیم به ازدواج فقط درباره دوست داشتن یکدیگر نیست. زندگی مشترک، دنیایی از ارزش‌ها، انتظارات، تفاوت‌ها و تصمیم‌های مشترک را با خود به همراه دارد.</p>
       <p>مشاوره پیش از ازدواج فرصتی است برای اینکه پیش از ورود به این مرحله، خودتان، طرف مقابل و رابطه‌تان را با دقت بیشتری بشناسید و درباره موضوعاتی که ممکن است در آینده اهمیت پیدا کنند، گفت‌وگو کنید.</p>
@@ -56,7 +64,7 @@ ob_start();
       <p>هدف مشاوره پیش از ازدواج این نیست که درمانگر به جای شما تصمیم بگیرد که «ازدواج کنید یا نکنید». هدف این است که شناخت شما از خودتان، طرف مقابل و رابطه‌تان عمیق‌تر شود تا بتوانید تصمیمی آگاهانه‌تر بگیرید و با آمادگی بیشتری وارد زندگی مشترک شوید.</p>
     </section>
 
-    <section class="service-detail-therapists" aria-labelledby="premarital-therapists-heading">
+    <section class="service-detail-therapists" id="therapists" aria-labelledby="premarital-therapists-heading">
       <h2 id="premarital-therapists-heading">متخصصان مشاوره پیش از ازدواج</h2>
       <p><a href="<?= e($doctorsHref) ?>">معرفی متخصصان کلینیک در زمینه مشاوره پیش از ازدواج و روابط زوجین.</a></p>
       <?php if ($domainDoctors): ?>
@@ -76,7 +84,7 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_faq_html('premarital', 'پرسش‌های پرتکرار مشاوره پیش از ازدواج') ?>
+    <?= service_faq_html('premarital') ?>
 
     <?= service_questions_section_html($pdo, 'premarital') ?>
 
@@ -84,6 +92,7 @@ ob_start();
 
     <?= service_related_articles_html($pdo, 'premarital') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

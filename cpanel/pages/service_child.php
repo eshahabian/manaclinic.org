@@ -39,8 +39,16 @@ ob_start();
     <h1>کودک و نوجوان</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+      ['href' => '#booking', 'label' => 'نوبت'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>مشاوره کودک و نوجوان چیست؟</h2>
       <p>کودکان و نوجوانان همیشه نمی‌توانند آنچه در درونشان می‌گذرد را با کلمات بیان کنند. گاهی یک تغییر در رفتار، افت تحصیلی، پرخاشگری، گوشه‌گیری یا حتی تغییر در خواب و روابطشان می‌تواند نشانه‌ای از مسئله‌ای باشد که نیاز به توجه دارد.</p>
       <p>مشاوره و روان‌درمانی کودک و نوجوان به آنها کمک می‌کند متناسب با سن و شرایطشان، احساسات و تجربه‌های خود را بهتر بشناسند و مهارت‌های لازم برای مواجهه با چالش‌هایشان را یاد بگیرند.</p>
@@ -56,7 +64,7 @@ ob_start();
       <p>شیوه کار به سن، شرایط و مسئله کودک یا نوجوان بستگی دارد. ممکن است بخشی از جلسات با والدین و بخشی با خود کودک یا نوجوان برگزار شود. متخصص ابتدا تلاش می‌کند تصویری کامل‌تر از شرایط فردی، خانوادگی، تحصیلی و ارتباطی کودک به دست آورد و سپس مناسب‌ترین مسیر را پیشنهاد می‌دهد.</p>
     </section>
 
-    <section class="service-detail-therapists" aria-labelledby="child-therapists-heading">
+    <section class="service-detail-therapists" id="therapists" aria-labelledby="child-therapists-heading">
       <h2 id="child-therapists-heading">متخصصان کودک و نوجوان</h2>
       <p><a href="<?= e($doctorsHref) ?>">آشنایی با متخصصان حوزه کودک و نوجوان کلینیک.</a></p>
       <?php if ($domainDoctors): ?>
@@ -76,7 +84,7 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_faq_html('child', 'پرسش‌های پرتکرار مشاوره کودک و نوجوان') ?>
+    <?= service_faq_html('child') ?>
 
     <?= service_questions_section_html($pdo, 'child') ?>
 
@@ -84,6 +92,7 @@ ob_start();
 
     <?= service_related_articles_html($pdo, 'child') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

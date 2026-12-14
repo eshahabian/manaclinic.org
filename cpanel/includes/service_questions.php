@@ -471,8 +471,8 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
     ob_start();
     ?>
     <section class="service-detail-faq" id="questions" aria-labelledby="service-questions-heading">
-      <h2 id="service-questions-heading">پرسش و پاسخ <?= e($meta['label']) ?></h2>
-      <p class="muted">پرسش‌های زیر نمونه‌هایی از سؤال‌های پرتکرار همین موضوع است. پرسش تازه بعد از تأیید کلینیک در همین صفحه دیده می‌شود.</p>
+      <h2 id="service-questions-heading">پرسش کاربران</h2>
+      <p class="muted">اگر پاسخ را در سوالات متداول پیدا نکردید، پرسش خود را بنویسید. بعد از تأیید کلینیک همین‌جا نمایش داده می‌شود.</p>
       <?php if ($moderator && $pending === []): ?>
         <p class="muted">پرسش تازه‌ای در انتظار تأیید نیست.</p>
       <?php endif; ?>

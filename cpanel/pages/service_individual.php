@@ -46,8 +46,16 @@ ob_start();
     <h1>مشاوره فردی</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+      ['href' => '#booking', 'label' => 'نوبت'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>مشاوره فردی چیست؟</h2>
       <p>گاهی در زندگی با مسئله‌ای روبه‌رو می‌شویم که به‌تنهایی پیدا کردن راه‌حل برایش ساده نیست؛ گاهی احساس می‌کنیم در یک چرخه تکراری گیر افتاده‌ایم، در روابطمان به مشکل خورده‌ایم یا حتی نمی‌دانیم دقیقاً چه چیزی حالمان را خوب نمی‌کند.</p>
       <p>مشاوره فردی فرصتی است برای اینکه در فضایی امن، محرمانه و بدون قضاوت، درباره آنچه تجربه می‌کنید صحبت کنید و با کمک یک متخصص، افکار، احساسات و الگوهای رفتاری خود را بهتر بشناسید و برای تغییر قدم بردارید.</p>
@@ -63,7 +71,7 @@ ob_start();
       <p>قرار نیست از همان جلسه اول همه چیز را بدانید یا پاسخ مشخصی برای مشکلتان داشته باشید. در جلسات ابتدایی، فرصت دارید درباره آنچه شما را به مشاوره رسانده صحبت کنید و درمانگر با شناخت دقیق‌تر شرایط، سابقه و نیازهای شما، به درک روشن‌تری از مسئله کمک می‌کند. سپس با همکاری یکدیگر، مسیر و هدف‌های مناسب برای ادامه جلسات مشخص می‌شود.</p>
     </section>
 
-    <section class="service-detail-therapists" aria-labelledby="individual-therapists-heading">
+    <section class="service-detail-therapists" id="therapists" aria-labelledby="individual-therapists-heading">
       <h2 id="individual-therapists-heading">متخصصان مشاوره فردی</h2>
       <p><a href="<?= e($doctorsHref) ?>">آشنایی با روان‌شناسان و درمانگران کلینیک که در زمینه مشاوره و روان‌درمانی فردی فعالیت می‌کنند.</a></p>
       <?php if ($individualDoctors): ?>
@@ -83,7 +91,7 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_faq_html('individual', 'پرسش‌های پرتکرار مشاوره فردی') ?>
+    <?= service_faq_html('individual') ?>
 
     <?= service_questions_section_html($pdo, 'individual') ?>
 
@@ -91,6 +99,7 @@ ob_start();
 
     <?= service_related_articles_html($pdo, 'individual') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

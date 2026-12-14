@@ -34,8 +34,15 @@ ob_start();
     <h1>آزمون‌ها و ارزیابی‌های روان‌شناختی</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#tests', 'label' => 'آزمون‌ها'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>آزمون روان‌شناختی چه کمکی می‌کند؟</h2>
       <p>گاهی برای شناخت دقیق‌تر یک مسئله، تنها صحبت کردن کافی نیست. آزمون‌های روان‌شناختی استاندارد می‌توانند در کنار مصاحبه تخصصی، اطلاعات بیشتری درباره ویژگی‌ها، توانایی‌ها یا برخی جنبه‌های روان‌شناختی فرد در اختیار متخصص قرار دهند.</p>
     </section>
@@ -50,7 +57,7 @@ ob_start();
       <p>آزمون روان‌شناختی به‌تنهایی قرار نیست درباره یک فرد حکم قطعی صادر کند. نتایج باید در کنار مصاحبه، شرایط زندگی و سایر اطلاعات مرتبط بررسی و توسط متخصص تفسیر شوند تا تصویر دقیق‌تر و قابل‌اعتمادتری به دست آید.</p>
     </section>
 
-    <section>
+    <section id="tests">
       <h2>آزمون‌های قابل ارائه</h2>
       <p><a href="<?= e($testsHref) ?>">معرفی آزمون‌های موجود، کاربرد هر آزمون و متخصصان ارائه‌دهنده خدمات ارزیابی.</a></p>
     </section>
@@ -59,12 +66,13 @@ ob_start();
       <a class="btn btn-primary" href="<?= e($testsHref) ?>">مشاهده آزمون‌ها</a>
     </div>
 
-    <?= service_faq_html('assessments', 'پرسش‌های پرتکرار آزمون و ارزیابی') ?>
+    <?= service_faq_html('assessments') ?>
 
     <?= service_questions_section_html($pdo, 'assessments') ?>
 
     <?= service_related_articles_html($pdo, 'assessments') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

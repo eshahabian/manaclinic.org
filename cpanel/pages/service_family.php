@@ -39,8 +39,16 @@ ob_start();
     <h1>خانواده‌درمانی</h1>
   </header>
 
+  <div class="service-detail-layout">
+    <?= service_jump_nav([
+      ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#therapists', 'label' => 'درمانگران'],
+      ['href' => '#faq', 'label' => 'سوالات متداول'],
+      ['href' => '#questions', 'label' => 'پرسش شما'],
+      ['href' => '#booking', 'label' => 'نوبت'],
+    ]) ?>
   <article class="service-detail-body">
-    <section>
+    <section id="about">
       <h2>خانواده‌درمانی چیست؟</h2>
       <p>گاهی مسئله‌ای که یک نفر از اعضای خانواده تجربه می‌کند، فقط به خودش مربوط نیست و در ارتباط او با سایر اعضای خانواده معنا پیدا می‌کند.</p>
       <p>خانواده‌درمانی به جای اینکه فقط روی یک فرد تمرکز کند، به روابط، الگوهای ارتباطی و نقش اعضای خانواده در شکل‌گیری و تداوم مشکلات نیز توجه می‌کند.</p>
@@ -56,7 +64,7 @@ ob_start();
       <p>اعضای خانواده فرصتی پیدا می‌کنند تا شیوه ارتباط خود با یکدیگر را از زاویه‌ای تازه ببینند؛ درباره نیازها و احساساتشان صحبت کنند و با کمک درمانگر، الگوهایی را که باعث تکرار تعارض‌ها می‌شوند بهتر بشناسند. هدف، پیدا کردن راه‌هایی برای ارتباط سالم‌تر و رابطه‌ای امن‌تر میان اعضای خانواده است.</p>
     </section>
 
-    <section class="service-detail-therapists" aria-labelledby="family-therapists-heading">
+    <section class="service-detail-therapists" id="therapists" aria-labelledby="family-therapists-heading">
       <h2 id="family-therapists-heading">متخصصان خانواده‌درمانی</h2>
       <p><a href="<?= e($doctorsHref) ?>">آشنایی با متخصصان کلینیک در حوزه خانواده‌درمانی.</a></p>
       <?php if ($domainDoctors): ?>
@@ -76,7 +84,7 @@ ob_start();
       <?php endif; ?>
     </section>
 
-    <?= service_faq_html('family', 'پرسش‌های پرتکرار خانواده‌درمانی') ?>
+    <?= service_faq_html('family') ?>
 
     <?= service_questions_section_html($pdo, 'family') ?>
 
@@ -84,6 +92,7 @@ ob_start();
 
     <?= service_related_articles_html($pdo, 'family') ?>
   </article>
+  </div>
 </div>
 <?php
 $content = ob_get_clean();

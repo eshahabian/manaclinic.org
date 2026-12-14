@@ -107,7 +107,7 @@ function service_local_booking_html(string $title, string $doctorsHref): string
 {
     ob_start();
     ?>
-    <section class="service-local-booking">
+    <section class="service-local-booking" id="booking">
       <p><a href="<?= e(url('/guides/first-therapy-session')) ?>">پیش از رزرو: راهنمای جلسه اول روان‌درمانی</a></p>
       <h2><?= e($title) ?> در سعادت‌آباد</h2>
       <p>برای دریافت این خدمت در مانا کلینیک، ابتدا <a href="<?= e($doctorsHref) ?>">متخصصان مرتبط</a> را بررسی کنید. حوزه فعالیت و رویکرد هر درمانگر در پروفایل او معرفی شده است؛ تاریخ، ساعت و نوع جلسه را در همان صفحه انتخاب می‌کنید.</p>
@@ -237,4 +237,69 @@ function service_workshop_when_label(array $workshop): string
     }
 
     return format_workshop_datetime_fa($start) . ' تا ' . format_workshop_datetime_fa($end);
+}
+
+/**
+ * منوی پرش کنار صفحه خدمت. هر آیتم: href با # و برچسب کوتاه.
+ *
+ * @param list<array{href:string,label:string}> $links
+ */
+function service_jump_nav(array $links): string
+{
+    $items = [];
+    foreach ($links as $link) {
+        $href = (string) ($link['href'] ?? '');
+        $label = trim((string) ($link['label'] ?? ''));
+        if ($label === '' || preg_match('/^#[A-Za-z0-9_-]+$/', $href) !== 1) {
+            continue;
+        }
+        $items[] = ['href' => $href, 'label' => $label];
+    }
+    if ($items === []) {
+        return '';
+    }
+
+    ob_start();
+    ?>
+    <nav class="service-jump" aria-label="پرش به بخش‌های صفحه">
+      <?php foreach ($items as $item): ?>
+        <a href="<?= e($item['href']) ?>"><?= e($item['label']) ?></a>
+      <?php endforeach; ?>
+    </nav>
+    <script>
+    (function () {
+      var nav = document.currentScript && document.currentScript.previousElementSibling;
+      if (!nav || !nav.classList.contains('service-jump')) return;
+      var pairs = [];
+      nav.querySelectorAll('a[href^="#"]').forEach(function (link) {
+        var el = document.getElementById(link.getAttribute('href').slice(1));
+        if (!el) return;
+        pairs.push({ link: link, el: el });
+        link.addEventListener('click', function (event) {
+          event.preventDefault();
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+        });
+      });
+      if (!pairs.length) return;
+      function mark() {
+        var line = window.scrollY + 130;
+        var current = pairs[0];
+        pairs.forEach(function (pair) {
+          if (pair.el.getBoundingClientRect().top + window.scrollY <= line) current = pair;
+        });
+        pairs.forEach(function (pair) {
+          var on = pair === current;
+          pair.link.classList.toggle('is-current', on);
+          if (on) pair.link.setAttribute('aria-current', 'location');
+          else pair.link.removeAttribute('aria-current');
+        });
+      }
+      mark();
+      window.addEventListener('scroll', mark, { passive: true });
+    })();
+    </script>
+    <?php
+
+    return (string) ob_get_clean();
 }

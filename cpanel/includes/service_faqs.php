@@ -49,7 +49,7 @@ function service_faq_json_ld(string $path, array $faqs): array
     ];
 }
 
-function service_faq_html(string $serviceKey, string $heading): string
+function service_faq_html(string $serviceKey): string
 {
     $faqs = service_faqs($serviceKey);
     if ($faqs === []) {
@@ -59,7 +59,7 @@ function service_faq_html(string $serviceKey, string $heading): string
     ob_start();
     ?>
     <section class="service-detail-faq" id="faq" aria-labelledby="service-faq-heading">
-      <h2 id="service-faq-heading"><?= e($heading) ?></h2>
+      <h2 id="service-faq-heading">سوالات متداول</h2>
       <p class="muted">پرسش‌هایی که پیش از شروع این خدمت بیشتر پرسیده می‌شود.</p>
       <div class="faq-list">
         <?php foreach ($faqs as $item): ?>
