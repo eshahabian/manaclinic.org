@@ -159,6 +159,11 @@ function workshop_ensure_columns(PDO $pdo): void
     if (!$hasBanner) {
         $pdo->exec('ALTER TABLE workshops ADD COLUMN banner_url VARCHAR(255) NULL AFTER description');
     }
+    $hasServicePage = $pdo->query("SHOW COLUMNS FROM workshops LIKE 'service_page'")->fetch();
+    if (!$hasServicePage) {
+        $pdo->exec('ALTER TABLE workshops ADD COLUMN service_page VARCHAR(32) NULL AFTER banner_url');
+        $pdo->exec('ALTER TABLE workshops ADD INDEX idx_workshop_service_page (service_page, is_published, status)');
+    }
     $ready = true;
 }
 
@@ -232,6 +237,51 @@ function workshop_session_interval_field_html(?string $current, bool $isNew = fa
     $html .= '</select>';
     $html .= '<p class="muted" style="font-size:.8rem;margin:.35rem 0 0;line-height:1.6">از تاریخ شروع تا پایان، جلسات با همین فاصله ساخته می‌شوند. کارگاه‌های قبلی را هم از همین‌جا می‌توانید روزانه، هفتگی یا ماهانه کنید.</p>';
     $html .= '</div>';
+    return $html;
+}
+
+/** صفحه‌های خدمت که کارگاه می‌تواند در «برنامه‌های پیش رو» آن‌ها دیده شود. */
+function workshop_service_page_options(): array
+{
+    return [
+        'couples' => 'زوج‌درمانی',
+        'child' => 'مشاوره کودک و نوجوان',
+        'individual' => 'مشاوره فردی',
+        'premarital' => 'مشاوره پیش از ازدواج',
+        'family' => 'خانواده‌درمانی',
+        'assessments' => 'آزمون و ارزیابی',
+        'workshops' => 'کارگاه‌ها و دوره‌ها',
+    ];
+}
+
+function workshop_service_page_normalize(string $value): ?string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return null;
+    }
+    if (!isset(workshop_service_page_options()[$value])) {
+        throw new RuntimeException('صفحه نمایش کارگاه معتبر نیست.');
+    }
+
+    return $value;
+}
+
+function workshop_service_page_field_html(?string $current): string
+{
+    $current = (string) $current;
+    $html = '<div>';
+    $html .= '<label class="label" for="workshop-service-page">نمایش در برنامه‌های پیش رو</label>';
+    $html .= '<select class="input" name="service_page" id="workshop-service-page">';
+    $html .= '<option value="">در صفحه خدمات نشان داده نشود</option>';
+    foreach (workshop_service_page_options() as $val => $label) {
+        $sel = $current === $val ? ' selected' : '';
+        $html .= '<option value="' . e($val) . '"' . $sel . '>' . e($label) . '</option>';
+    }
+    $html .= '</select>';
+    $html .= '<p class="muted" style="font-size:.8rem;margin:.35rem 0 0;line-height:1.6">با انتخاب مثلاً زوج‌درمانی، این کارگاه بعد از ذخیره در بخش برنامه‌های پیش رو همان صفحه دیده می‌شود.</p>';
+    $html .= '</div>';
+
     return $html;
 }
 
@@ -658,6 +708,7 @@ function workshop_save_fields_from_post(): array
         'meeting_url' => $meetingUrl,
         'content_url' => $contentUrl,
         'group_url' => $groupUrl,
+        'service_page' => workshop_service_page_normalize(post('service_page')),
     ];
 }
 

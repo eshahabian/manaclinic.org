@@ -6,7 +6,6 @@ $pageDescription = 'کارگاه‌ها و دوره‌های آموزشی مان
 $pageCanonical = url('/services/workshops');
 $pageKeywords = 'کارگاه روانشناسی, دوره آموزشی, مهارت ارتباطی, مانا کلینیک سعادت آباد';
 
-$upcomingWorkshops = service_upcoming_workshops($pdo);
 $pageJsonLd = service_detail_json_ld(
     'کارگاه‌ها و دوره‌های آموزشی',
     '/services/workshops',
@@ -44,7 +43,6 @@ ob_start();
       ['href' => '#about', 'label' => 'معرفی'],
       ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -64,49 +62,7 @@ ob_start();
       <p>هدف این است که آنچه در این برنامه‌ها یاد می‌گیریم، تا حد امکان از فضای کلاس فراتر برود و در زندگی روزمره، روابط و تصمیم‌های ما قابل استفاده باشد.</p>
     </section>
 
-    <section class="service-detail-upcoming-workshops" id="programs" aria-labelledby="upcoming-workshops-heading">
-      <h2 id="upcoming-workshops-heading">برنامه‌های پیش رو</h2>
-      <?php if ($upcomingWorkshops): ?>
-        <ul class="service-workshop-list">
-          <?php foreach ($upcomingWorkshops as $workshop): ?>
-            <?php
-              $phase = workshop_promo_phase($workshop);
-              $phaseLabel = workshop_promo_phase_label($phase);
-              $when = service_workshop_when_label($workshop);
-              $applyHref = workshop_apply_url((string) ($workshop['id'] ?? ''));
-              $openForSignup = workshop_can_enroll($workshop)
-                  && $phase !== 'done'
-                  && (string) ($workshop['status'] ?? '') === 'PUBLISHED';
-            ?>
-            <li class="service-workshop-item">
-              <div class="service-workshop-item-main">
-                <a class="service-workshop-title" href="<?= e($applyHref) ?>"><?= e((string) ($workshop['title'] ?? '')) ?></a>
-                <div class="service-workshop-meta">
-                  <span class="badge"><?= e(workshop_type_label((string) ($workshop['type'] ?? ''))) ?></span>
-                  <span class="badge"><?= e($phaseLabel) ?></span>
-                  <?php if (!empty($workshop['doctor_name'])): ?>
-                    <span class="muted"><?= e((string) $workshop['doctor_name']) ?></span>
-                  <?php endif; ?>
-                </div>
-                <p class="service-workshop-when muted"><?= e($when) ?></p>
-              </div>
-              <?php if ($openForSignup): ?>
-                <a class="btn btn-outline btn-sm" href="<?= e($applyHref) ?>">جزئیات و ثبت‌نام</a>
-              <?php else: ?>
-                <span class="badge">به پایان رسیده</span>
-              <?php endif; ?>
-            </li>
-          <?php endforeach; ?>
-        </ul>
-      <?php else: ?>
-        <p class="muted">در حال حاضر کارگاه یا دوره فعالی برای نمایش نیست؛ به‌زودی برنامه‌های جدید اینجا اعلام می‌شود.</p>
-      <?php endif; ?>
-      <p class="service-detail-related">
-        <a href="<?= e(url('/#home-workshop-banners')) ?>">مشاهده کارگاه‌ها در صفحه اصلی</a>
-      </p>
-    </section>
-
-    <?= service_faq_html('workshops') ?>
+    <?= service_upcoming_banners_html($pdo, 'workshops') ?>
 
     <?= service_questions_section_html($pdo, 'workshops') ?>
 

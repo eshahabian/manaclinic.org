@@ -42,9 +42,9 @@ ob_start();
   <div class="service-detail-layout">
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
       ['href' => '#booking', 'label' => 'نوبت'],
     ]) ?>
   <article class="service-detail-body">
@@ -63,6 +63,8 @@ ob_start();
       <h2>در جلسات خانواده‌درمانی چه اتفاقی می‌افتد؟</h2>
       <p>اعضای خانواده فرصتی پیدا می‌کنند تا شیوه ارتباط خود با یکدیگر را از زاویه‌ای تازه ببینند؛ درباره نیازها و احساساتشان صحبت کنند و با کمک درمانگر، الگوهایی را که باعث تکرار تعارض‌ها می‌شوند بهتر بشناسند. هدف، پیدا کردن راه‌هایی برای ارتباط سالم‌تر و رابطه‌ای امن‌تر میان اعضای خانواده است.</p>
     </section>
+
+    <?= service_upcoming_banners_html($pdo, 'family') ?>
 
     <section class="service-detail-therapists" id="therapists" aria-labelledby="family-therapists-heading">
       <h2 id="family-therapists-heading">متخصصان خانواده‌درمانی</h2>
@@ -83,8 +85,6 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
-
-    <?= service_faq_html('family') ?>
 
     <?= service_questions_section_html($pdo, 'family') ?>
 

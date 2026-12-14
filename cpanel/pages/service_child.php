@@ -42,9 +42,9 @@ ob_start();
   <div class="service-detail-layout">
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
       ['href' => '#booking', 'label' => 'نوبت'],
     ]) ?>
   <article class="service-detail-body">
@@ -63,6 +63,8 @@ ob_start();
       <h2>جلسات کودک و نوجوان چگونه پیش می‌رود؟</h2>
       <p>شیوه کار به سن، شرایط و مسئله کودک یا نوجوان بستگی دارد. ممکن است بخشی از جلسات با والدین و بخشی با خود کودک یا نوجوان برگزار شود. متخصص ابتدا تلاش می‌کند تصویری کامل‌تر از شرایط فردی، خانوادگی، تحصیلی و ارتباطی کودک به دست آورد و سپس مناسب‌ترین مسیر را پیشنهاد می‌دهد.</p>
     </section>
+
+    <?= service_upcoming_banners_html($pdo, 'child') ?>
 
     <section class="service-detail-therapists" id="therapists" aria-labelledby="child-therapists-heading">
       <h2 id="child-therapists-heading">متخصصان کودک و نوجوان</h2>
@@ -83,8 +85,6 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
-
-    <?= service_faq_html('child') ?>
 
     <?= service_questions_section_html($pdo, 'child') ?>
 

@@ -1,5 +1,5 @@
 (function () {
-  var root = document.getElementById("home-workshop-banners");
+  var root = document.getElementById("home-workshop-banners") || document.querySelector(".service-detail-workshop-banners");
   if (!root) return;
   var modal = document.getElementById("home-workshop-modal");
   if (!modal) return;

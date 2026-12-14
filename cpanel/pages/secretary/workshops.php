@@ -256,6 +256,7 @@ ob_start();
 
   <?php $presenterEditWorkshop=$editWorkshop;require __DIR__.'/../../includes/workshop_presenters_fields.php'; ?>
   <div><label class="label">نام کارگاه</label><input class="input" name="title" required value="<?= e($formData['title'] ?? '') ?>"></div>
+  <?= workshop_service_page_field_html(isset($formData['service_page']) ? (string) $formData['service_page'] : null) ?>
   <div>
     <label class="label">نوع</label>
     <select class="input" name="type" id="workshop-type" required>

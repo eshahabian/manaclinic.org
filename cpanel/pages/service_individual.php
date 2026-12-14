@@ -49,9 +49,9 @@ ob_start();
   <div class="service-detail-layout">
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
       ['href' => '#booking', 'label' => 'نوبت'],
     ]) ?>
   <article class="service-detail-body">
@@ -70,6 +70,8 @@ ob_start();
       <h2>مسیر مشاوره از کجا شروع می‌شود؟</h2>
       <p>قرار نیست از همان جلسه اول همه چیز را بدانید یا پاسخ مشخصی برای مشکلتان داشته باشید. در جلسات ابتدایی، فرصت دارید درباره آنچه شما را به مشاوره رسانده صحبت کنید و درمانگر با شناخت دقیق‌تر شرایط، سابقه و نیازهای شما، به درک روشن‌تری از مسئله کمک می‌کند. سپس با همکاری یکدیگر، مسیر و هدف‌های مناسب برای ادامه جلسات مشخص می‌شود.</p>
     </section>
+
+    <?= service_upcoming_banners_html($pdo, 'individual') ?>
 
     <section class="service-detail-therapists" id="therapists" aria-labelledby="individual-therapists-heading">
       <h2 id="individual-therapists-heading">متخصصان مشاوره فردی</h2>
@@ -90,8 +92,6 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
-
-    <?= service_faq_html('individual') ?>
 
     <?= service_questions_section_html($pdo, 'individual') ?>
 

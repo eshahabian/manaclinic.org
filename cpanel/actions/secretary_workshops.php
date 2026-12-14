@@ -50,8 +50,8 @@ if ($action === 'create') {
         $pdo->beginTransaction();
         $pdo->prepare('
           INSERT INTO workshops
-            (id, doctor_id, title, type, session_interval, starts_at, ends_at, items_to_bring, notes, description, price, capacity, location, location_lat, location_lng, meeting_url, content_url, group_url, is_published, enrollment_open, status)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            (id, doctor_id, title, type, session_interval, starts_at, ends_at, items_to_bring, notes, description, price, capacity, location, location_lat, location_lng, meeting_url, content_url, group_url, service_page, is_published, enrollment_open, status)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ')->execute([
             $id,
             $doctor['id'],
@@ -71,6 +71,7 @@ if ($action === 'create') {
             $data['meeting_url'],
             $data['content_url'],
             $data['group_url'],
+            $data['service_page'],
             1,
             1,
             'PUBLISHED',
@@ -168,7 +169,7 @@ if ($action === 'update') {
         $pdo->prepare('
           UPDATE workshops SET
             doctor_id=?, title=?, type=?, session_interval=?, starts_at=?, ends_at=?, items_to_bring=?, notes=?, description=?,
-            price=?, capacity=?, location=?, location_lat=?, location_lng=?, meeting_url=?, content_url=?, group_url=?
+            price=?, capacity=?, location=?, location_lat=?, location_lng=?, meeting_url=?, content_url=?, group_url=?, service_page=?
           WHERE id=?
         ')->execute([
             $doctor['id'],
@@ -188,6 +189,7 @@ if ($action === 'update') {
             $data['meeting_url'],
             $data['content_url'],
             $data['group_url'],
+            $data['service_page'],
             $id,
         ]);
         workshop_save_sessions_and_media($pdo, $id, $data, null);

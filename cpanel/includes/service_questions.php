@@ -455,24 +455,33 @@ function service_questions_extend_json_ld(array $jsonLd, PDO $pdo, string $servi
 function service_questions_section_html(PDO $pdo, string $serviceKey): string
 {
     $meta = service_question_services()[$serviceKey] ?? null;
-    if ($meta === null) {
+    $faqItems = service_faq_html($serviceKey);
+    if ($meta === null && $faqItems === '') {
         return '';
     }
-    try {
-        ensure_service_questions_schema($pdo);
-        $visible = service_questions_visible($pdo, $serviceKey);
-        $user = function_exists('current_user') ? current_user() : null;
-        $moderator = service_question_moderator($user);
-        $pending = $moderator ? service_questions_pending($pdo, $serviceKey) : [];
-    } catch (Throwable $e) {
-        return '';
+    $visible = [];
+    $pending = [];
+    $moderator = false;
+    if ($meta !== null) {
+        try {
+            ensure_service_questions_schema($pdo);
+            $visible = service_questions_visible($pdo, $serviceKey);
+            $user = function_exists('current_user') ? current_user() : null;
+            $moderator = service_question_moderator($user);
+            $pending = $moderator ? service_questions_pending($pdo, $serviceKey) : [];
+        } catch (Throwable $e) {
+            $visible = [];
+            $pending = [];
+            $moderator = false;
+        }
     }
 
     ob_start();
     ?>
-    <section class="service-detail-faq" id="questions" aria-labelledby="service-questions-heading">
-      <h2 id="service-questions-heading">پرسش کاربران</h2>
-      <p class="muted">اگر پاسخ را در سوالات متداول پیدا نکردید، پرسش خود را بنویسید. بعد از تأیید کلینیک همین‌جا نمایش داده می‌شود.</p>
+    <section class="service-detail-faq" id="faq" aria-labelledby="service-faq-heading">
+      <h2 id="service-faq-heading">سوالات متداول</h2>
+      <div id="questions"></div>
+      <p class="muted">پرسش‌هایی که پیش از شروع این خدمت بیشتر پرسیده می‌شود. اگر پرسش شما در این فهرست نیست، پایین همین بخش بنویسید تا بعد از تأیید کلینیک همین‌جا دیده شود.</p>
       <?php if ($moderator && $pending === []): ?>
         <p class="muted">پرسش تازه‌ای در انتظار تأیید نیست.</p>
       <?php endif; ?>
@@ -484,6 +493,7 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
         </div>
       <?php endif; ?>
       <div class="faq-list">
+        <?= $faqItems ?>
         <?php foreach ($visible as $row): ?>
           <details class="faq-item">
             <summary><?= e((string) $row['question']) ?></summary>
@@ -503,6 +513,7 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
           </details>
         <?php endforeach; ?>
       </div>
+      <?php if ($meta !== null): ?>
       <form class="service-questions-form" method="post" action="<?= e(url('/services/questions')) ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="intent" value="ask">
@@ -514,6 +525,7 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
         <input class="input" id="service-question-name-<?= e($serviceKey) ?>" name="asker_name" maxlength="60" autocomplete="name" placeholder="نام">
         <button class="btn btn-primary" type="submit">ثبت پرسش</button>
       </form>
+      <?php endif; ?>
     </section>
     <?php
 

@@ -37,9 +37,9 @@ ob_start();
   <div class="service-detail-layout">
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#tests', 'label' => 'آزمون‌ها'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
     ]) ?>
   <article class="service-detail-body">
     <section id="about">
@@ -57,6 +57,8 @@ ob_start();
       <p>آزمون روان‌شناختی به‌تنهایی قرار نیست درباره یک فرد حکم قطعی صادر کند. نتایج باید در کنار مصاحبه، شرایط زندگی و سایر اطلاعات مرتبط بررسی و توسط متخصص تفسیر شوند تا تصویر دقیق‌تر و قابل‌اعتمادتری به دست آید.</p>
     </section>
 
+    <?= service_upcoming_banners_html($pdo, 'assessments') ?>
+
     <section id="tests">
       <h2>آزمون‌های قابل ارائه</h2>
       <p><a href="<?= e($testsHref) ?>">معرفی آزمون‌های موجود، کاربرد هر آزمون و متخصصان ارائه‌دهنده خدمات ارزیابی.</a></p>
@@ -65,8 +67,6 @@ ob_start();
     <div class="service-detail-cta">
       <a class="btn btn-primary" href="<?= e($testsHref) ?>">مشاهده آزمون‌ها</a>
     </div>
-
-    <?= service_faq_html('assessments') ?>
 
     <?= service_questions_section_html($pdo, 'assessments') ?>
 

@@ -57,20 +57,14 @@ function service_faq_html(string $serviceKey): string
     }
 
     ob_start();
-    ?>
-    <section class="service-detail-faq" id="faq" aria-labelledby="service-faq-heading">
-      <h2 id="service-faq-heading">سوالات متداول</h2>
-      <p class="muted">پرسش‌هایی که پیش از شروع این خدمت بیشتر پرسیده می‌شود.</p>
-      <div class="faq-list">
-        <?php foreach ($faqs as $item): ?>
-          <details class="faq-item">
-            <summary><?= e($item['q']) ?></summary>
-            <div class="faq-answer"><p><?= e($item['a']) ?></p></div>
-          </details>
-        <?php endforeach; ?>
-      </div>
-    </section>
-    <?php
+    foreach ($faqs as $item) {
+        ?>
+        <details class="faq-item">
+          <summary><?= e($item['q']) ?></summary>
+          <div class="faq-answer"><p><?= e($item['a']) ?></p></div>
+        </details>
+        <?php
+    }
 
     return (string) ob_get_clean();
 }

@@ -42,9 +42,9 @@ ob_start();
   <div class="service-detail-layout">
     <?= service_jump_nav([
       ['href' => '#about', 'label' => 'معرفی'],
+      ['href' => '#programs', 'label' => 'برنامه‌ها'],
       ['href' => '#therapists', 'label' => 'درمانگران'],
       ['href' => '#faq', 'label' => 'سوالات متداول'],
-      ['href' => '#questions', 'label' => 'پرسش شما'],
       ['href' => '#booking', 'label' => 'نوبت'],
     ]) ?>
   <article class="service-detail-body">
@@ -63,6 +63,8 @@ ob_start();
       <h2>این جلسات قرار است به چه چیزی کمک کنند؟</h2>
       <p>هدف مشاوره پیش از ازدواج این نیست که درمانگر به جای شما تصمیم بگیرد که «ازدواج کنید یا نکنید». هدف این است که شناخت شما از خودتان، طرف مقابل و رابطه‌تان عمیق‌تر شود تا بتوانید تصمیمی آگاهانه‌تر بگیرید و با آمادگی بیشتری وارد زندگی مشترک شوید.</p>
     </section>
+
+    <?= service_upcoming_banners_html($pdo, 'premarital') ?>
 
     <section class="service-detail-therapists" id="therapists" aria-labelledby="premarital-therapists-heading">
       <h2 id="premarital-therapists-heading">متخصصان مشاوره پیش از ازدواج</h2>
@@ -83,8 +85,6 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
-
-    <?= service_faq_html('premarital') ?>
 
     <?= service_questions_section_html($pdo, 'premarital') ?>
 
