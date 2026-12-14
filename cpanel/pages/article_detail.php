@@ -22,6 +22,8 @@ if (!$article) {
 }
 
 $pageTitle = $article['title'];
+$research = service_research_source((string) $article['id']);
+$sourceUrl = $research ? 'https://pubmed.ncbi.nlm.nih.gov/' . $research['pmid'] . '/' : null;
 $articleAuthorProfile = null;
 $authorProfileStmt = $pdo->prepare('SELECT dp.id, u.name FROM doctor_profiles dp JOIN users u ON u.id = dp.user_id WHERE dp.user_id = ? AND dp.is_active = 1 AND dp.is_approved = 1 AND u.is_disabled = 0 LIMIT 1');
 $authorProfileStmt->execute([$article['author_id']]);
@@ -54,6 +56,10 @@ $pageJsonLd = [
     ],
     'mainEntityOfPage' => seo_absolute_url($pageCanonical),
 ];
+if ($research) {
+    unset($pageJsonLd['author']);
+    $pageJsonLd['citation'] = $sourceUrl;
+}
 $pageJsonLdGraph = [
     '@graph' => [
         $pageJsonLd,
@@ -108,7 +114,9 @@ ob_start();
   <a href="<?= e(url('/articles')) ?>" style="color:var(--primary);font-size:.9rem">← بازگشت به مقالات</a>
   <h1 style="margin-top:1rem;max-width:48rem;line-height:1.4" itemprop="headline"><?= e($article['title']) ?></h1>
   <div style="margin-top:1rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center">
-    <?php if ($articleAuthorProfile): ?>
+    <?php if ($research): ?>
+      <span class="badge">خلاصهٔ فارسی پژوهش</span>
+    <?php elseif ($articleAuthorProfile): ?>
       <a class="badge" itemprop="author" href="<?= e(url('/doctors/' . $articleAuthorProfile['id'])) ?>"><?= e($article['author_name']) ?></a>
     <?php else: ?>
       <span class="badge" itemprop="author"><?= e($article['author_name']) ?></span>
@@ -138,6 +146,11 @@ ob_start();
   <?php endif; ?>
   <div class="panel article-body" style="margin-top:2rem;max-width:48rem;line-height:1.9" itemprop="articleBody">
     <?= rich_html_for_display($article['content']) ?>
+    <?php if ($research): ?>
+      <p>این مطلب خلاصه و بازنویسی فارسی چکیدهٔ پژوهش است. مثال‌ها برای توضیح موضوع اضافه شده‌اند.</p>
+      <p><a href="<?= e($sourceUrl) ?>">منبع پژوهش در PubMed (<?= (int) $research['year'] ?>، شناسهٔ <?= (int) $research['pmid'] ?>)</a></p>
+      <p><a href="<?= e(url($research['path'])) ?>"><?= e($research['link']) ?></a></p>
+    <?php endif; ?>
   </div>
   <?php $serviceKeys = article_service_tags($article); ?>
   <?php if ($serviceKeys !== []): ?>

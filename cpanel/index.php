@@ -113,6 +113,7 @@ require_once __DIR__ . '/includes/workshops.php';
 require_once __DIR__ . '/includes/workshop_media.php';
 require_once __DIR__ . '/includes/assistant.php';
 require_once __DIR__ . '/includes/seed_articles.php';
+require_once __DIR__ . '/includes/service_research.php';
 require_once __DIR__ . '/includes/articles.php';
 require_once __DIR__ . '/includes/handover.php';
 require_once __DIR__ . '/includes/admin_staff_messages.php';
@@ -190,6 +191,7 @@ $isAssistantApi = str_starts_with($path, '/assistant/chat') || str_starts_with($
 if ($method === 'GET' && !$isAssistantApi && !$isLightRequest && !$isStaffApp) {
     ensure_featured_psychology_article($pdo);
     ensure_latest_couples_research_article($pdo);
+    ensure_service_research_articles($pdo);
 }
 
 // مسیرهای اکشن
