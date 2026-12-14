@@ -14,7 +14,8 @@ $pageJsonLd = service_detail_json_ld(
     '/services/individual',
     $pageDescription,
     'مشاوره و روان‌درمانی فردی',
-    '/assets/img/services/individual-hero-v3.webp'
+    '/assets/img/services/individual-hero-v3.webp',
+    service_faqs('individual')
 );
 
 ob_start();
@@ -80,6 +81,8 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
+
+    <?= service_faq_html('individual', 'پرسش‌های پرتکرار مشاوره فردی') ?>
 
     <?= service_local_booking_html('مشاوره فردی', $doctorsHref) ?>
 

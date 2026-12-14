@@ -64,6 +64,9 @@ ob_start();
 <div class="<?= $isPatientViewer ? 'patient-panel-inner' : 'container-page section' ?>">
   <h1>متخصصان</h1>
   <p class="muted">حوزه، مسئله و رویکرد را فیلتر کن؛ از کارت هر درمانگر مستقیم به رزرو می‌روی. جلسه‌ها حضوری در سعادت‌آباد یا آنلاین‌اند.</p>
+  <?php if (!$currentUser && !$hasFilter): ?>
+    <p>برای آشنایی با حوزه‌های مشاوره، <a href="<?= e(url('/services')) ?>">خدمات روانشناسی مانا کلینیک</a> را ببینید.</p>
+  <?php endif; ?>
 
   <form class="dir-search" method="get" action="<?= e(url('/doctors')) ?>">
     <?php if ($domain !== ''): ?><input type="hidden" name="domain" value="<?= e($domain) ?>"><?php endif; ?>

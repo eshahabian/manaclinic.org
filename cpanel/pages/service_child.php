@@ -4,7 +4,7 @@ declare(strict_types=1);
 $pageTitle = 'مشاوره کودک و نوجوان در سعادت‌آباد | مانا کلینیک';
 $pageDescription = 'مشاوره و روان‌درمانی کودک و نوجوان در مانا کلینیک سعادت‌آباد: اضطراب، رفتار، تحصیل و رشد هیجانی با همراهی متخصص. رزرو نوبت.';
 $pageCanonical = url('/services/child');
-$pageKeywords = 'مشاوره کودک, روانشناس نوجوان, درمان کودک سعادت آباد, مانا کلینیک';
+$pageKeywords = 'مشاوره کودک, روانشناس نوجوان, پرخاشگری کودک, بیش فعالی, مانا کلینیک سعادت آباد';
 
 $doctorsHref = service_doctors_search_href('کودک و نوجوان');
 $domainDoctors = service_doctors_by_domain($pdo, 'child');
@@ -12,7 +12,9 @@ $pageJsonLd = service_detail_json_ld(
     'کودک و نوجوان',
     '/services/child',
     $pageDescription,
-    'مشاوره و روان‌درمانی کودک و نوجوان'
+    'مشاوره و روان‌درمانی کودک و نوجوان',
+    null,
+    service_faqs('child')
 );
 
 $heroImage = url('/assets/img/services/child-hero-v3.webp');
@@ -72,6 +74,8 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
+
+    <?= service_faq_html('child', 'پرسش‌های پرتکرار مشاوره کودک و نوجوان') ?>
 
     <?= service_local_booking_html('مشاوره کودک و نوجوان', $doctorsHref) ?>
 

@@ -11,7 +11,9 @@ $pageJsonLd = service_detail_json_ld(
     'کارگاه‌ها و دوره‌های آموزشی',
     '/services/workshops',
     $pageDescription,
-    'کارگاه‌ها و دوره‌های آموزشی روان‌شناختی'
+    'کارگاه‌ها و دوره‌های آموزشی روان‌شناختی',
+    null,
+    service_faqs('workshops')
 );
 
 $heroImage = url('/assets/img/services/workshops-hero-v3.webp');
@@ -95,6 +97,8 @@ ob_start();
         <a href="<?= e(url('/#home-workshop-banners')) ?>">مشاهده کارگاه‌ها در صفحه اصلی</a>
       </p>
     </section>
+
+    <?= service_faq_html('workshops', 'پرسش‌های پرتکرار کارگاه و دوره') ?>
 
     <?= service_related_articles_html($pdo, 'workshops') ?>
   </article>

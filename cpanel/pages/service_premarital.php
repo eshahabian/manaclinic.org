@@ -4,7 +4,7 @@ declare(strict_types=1);
 $pageTitle = 'مشاوره پیش از ازدواج در سعادت‌آباد | مانا کلینیک';
 $pageDescription = 'مشاوره پیش از ازدواج در مانا کلینیک سعادت‌آباد: شناخت عمیق‌تر خود، طرف مقابل و رابطه برای تصمیم آگاهانه‌تر و آمادگی بیشتر برای زندگی مشترک.';
 $pageCanonical = url('/services/premarital');
-$pageKeywords = 'مشاوره پیش از ازدواج, آمادگی ازدواج, مانا کلینیک سعادت آباد';
+$pageKeywords = 'مشاوره پیش از ازدواج, مشاوره قبل از ازدواج, آمادگی ازدواج, مانا کلینیک سعادت آباد';
 
 $doctorsHref = service_doctors_search_href('پیش از ازدواج');
 $domainDoctors = service_doctors_by_domain($pdo, 'premarital');
@@ -12,7 +12,9 @@ $pageJsonLd = service_detail_json_ld(
     'مشاوره پیش از ازدواج',
     '/services/premarital',
     $pageDescription,
-    'مشاوره پیش از ازدواج'
+    'مشاوره پیش از ازدواج',
+    null,
+    service_faqs('premarital')
 );
 
 $heroImage = url('/assets/img/services/premarital-hero-v3.webp');
@@ -72,6 +74,8 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
+
+    <?= service_faq_html('premarital', 'پرسش‌های پرتکرار مشاوره پیش از ازدواج') ?>
 
     <?= service_local_booking_html('مشاوره پیش از ازدواج', $doctorsHref) ?>
 

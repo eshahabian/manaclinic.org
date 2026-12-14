@@ -12,7 +12,9 @@ $pageJsonLd = service_detail_json_ld(
     'آزمون‌ها و ارزیابی‌های روان‌شناختی',
     '/services/assessments',
     $pageDescription,
-    'آزمون‌ها و ارزیابی‌های روان‌شناختی'
+    'آزمون‌ها و ارزیابی‌های روان‌شناختی',
+    null,
+    service_faqs('assessments')
 );
 
 ob_start();
@@ -55,6 +57,8 @@ ob_start();
     <div class="service-detail-cta">
       <a class="btn btn-primary" href="<?= e($testsHref) ?>">مشاهده آزمون‌ها</a>
     </div>
+
+    <?= service_faq_html('assessments', 'پرسش‌های پرتکرار آزمون و ارزیابی') ?>
 
     <?= service_related_articles_html($pdo, 'assessments') ?>
   </article>

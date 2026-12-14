@@ -29,7 +29,8 @@ $pageJsonLd = service_detail_json_ld(
     '/services/couples',
     $pageDescription,
     'زوج‌درمانی و روابط عاطفی',
-    '/assets/img/services/couples-hero-v3.webp'
+    '/assets/img/services/couples-hero-v3.webp',
+    service_faqs('couples')
 );
 
 ob_start();
@@ -160,6 +161,8 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
+
+    <?= service_faq_html('couples', 'پرسش‌های پرتکرار زوج‌درمانی') ?>
 
     <?= service_local_booking_html('زوج‌درمانی', $doctorsHref) ?>
 

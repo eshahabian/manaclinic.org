@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/service_faqs.php';
+
 /**
  * Active, approved doctors whose domains_json includes the given domain key.
  *
@@ -147,7 +149,8 @@ function service_detail_json_ld(
     string $path,
     string $description,
     string $therapyName,
-    ?string $imageUrl = null
+    ?string $imageUrl = null,
+    array $faqs = []
 ): array {
     $pageNode = [
         '@type' => 'MedicalWebPage',
@@ -167,19 +170,25 @@ function service_detail_json_ld(
         ];
     }
 
+    $graph = [
+        [
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => 'صفحه اصلی', 'item' => seo_absolute_url('/')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => 'خدمات', 'item' => seo_absolute_url('/services')],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $title, 'item' => seo_absolute_url($path)],
+            ],
+        ],
+        $pageNode,
+    ];
+    $faqNode = service_faq_json_ld($path, $faqs);
+    if ($faqNode !== []) {
+        $graph[] = $faqNode;
+    }
+
     return [
         '@context' => 'https://schema.org',
-        '@graph' => [
-            [
-                '@type' => 'BreadcrumbList',
-                'itemListElement' => [
-                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'صفحه اصلی', 'item' => seo_absolute_url('/')],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'خدمات', 'item' => seo_absolute_url('/services')],
-                    ['@type' => 'ListItem', 'position' => 3, 'name' => $title, 'item' => seo_absolute_url($path)],
-                ],
-            ],
-            $pageNode,
-        ],
+        '@graph' => $graph,
     ];
 }
 

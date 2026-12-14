@@ -12,7 +12,9 @@ $pageJsonLd = service_detail_json_ld(
     'خانواده‌درمانی',
     '/services/family',
     $pageDescription,
-    'خانواده‌درمانی'
+    'خانواده‌درمانی',
+    null,
+    service_faqs('family')
 );
 
 $heroImage = url('/assets/img/services/family-hero-v3.webp');
@@ -72,6 +74,8 @@ ob_start();
         </p>
       <?php endif; ?>
     </section>
+
+    <?= service_faq_html('family', 'پرسش‌های پرتکرار خانواده‌درمانی') ?>
 
     <?= service_local_booking_html('خانواده‌درمانی', $doctorsHref) ?>
 

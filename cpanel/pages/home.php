@@ -122,7 +122,7 @@ ob_start();
         <?php endif; ?>
       </section>
       <section class="mana-services" aria-labelledby="mana-services-title">
-        <div class="mana-section-heading"><div><p class="mana-kicker">از کجا شروع کنیم؟</p><h2 id="mana-services-title">همراهی متناسب با دغدغهٔ شما</h2></div><a class="mana-text-link" href="<?= e(url('/services')) ?>">همه خدمات ←</a></div>
+        <div class="mana-section-heading"><div><p class="mana-kicker">از کجا شروع کنیم؟</p><h2 id="mana-services-title">همراهی متناسب با دغدغهٔ شما</h2></div><a class="mana-text-link" href="<?= e(url('/services')) ?>">همه خدمات روانشناسی ←</a></div>
         <div class="mana-carousel" data-carousel="right">
           <button type="button" class="mana-carousel-toggle" aria-controls="mana-service-carousel" hidden>توقف حرکت</button>
           <div class="mana-carousel-viewport" id="mana-service-carousel">
