@@ -519,9 +519,9 @@ function service_questions_section_html(PDO $pdo, string $serviceKey): string
         <input type="hidden" name="intent" value="ask">
         <input type="hidden" name="service_key" value="<?= e($serviceKey) ?>">
         <input class="footer-consult-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="label" for="service-question-<?= e($serviceKey) ?>">پرسش شما</label>
         <label class="sr-only" for="service-question-name-<?= e($serviceKey) ?>">نام، اگر مایلید کنار پرسش دیده شود</label>
         <input class="input" id="service-question-name-<?= e($serviceKey) ?>" name="asker_name" maxlength="60" autocomplete="name" placeholder="نام، اگر مایلید کنار پرسش دیده شود">
-        <label class="label" for="service-question-<?= e($serviceKey) ?>">پرسش شما</label>
         <textarea class="input" id="service-question-<?= e($serviceKey) ?>" name="question" required maxlength="400" rows="3" placeholder="پرسش خود را درباره این خدمت بنویسید"></textarea>
         <button class="btn btn-primary" type="submit">ثبت پرسش</button>
       </form>
