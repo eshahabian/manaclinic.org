@@ -34,7 +34,7 @@ function sms_template_catalog(): array
 /** Defaults preserve the existing sending policy until the manager changes a switch. */
 function sms_kind_enabled(PDO $pdo, string $kind): bool
 {
-    if ($kind === 'doctor_appointment_booked') return false;
+    if (in_array($kind, ['doctor_appointment_booked', 'weekly_doctor_report'], true)) return false;
     if (!isset(sms_template_catalog()[$kind])) return true;
     if (in_array($kind, ['quiet','workshop_announcement'], true)) {
         $legacy = $kind === 'quiet' ? 'quiet' : 'workshop';
@@ -1287,12 +1287,6 @@ function sms_run_worker(PDO $pdo): void
             learning_sms_queue_publications($pdo);
         } catch (Throwable $exception) {
             error_log('Learning publication SMS queue failed (error ' . $exception->getCode() . ').');
-        }
-        try {
-            require_once __DIR__ . '/weekly_doctor_sms.php';
-            weekly_doctor_sms_queue($pdo);
-        } catch (Throwable $exception) {
-            error_log('Weekly doctor SMS queue failed (error ' . $exception->getCode() . ').');
         }
     }finally{$pdo->query("SELECT RELEASE_LOCK('mana_sms_collect')");}
     sms_dispatch_pending($pdo);
