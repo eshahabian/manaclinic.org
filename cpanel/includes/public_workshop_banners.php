@@ -33,7 +33,7 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
                     data-title="گروه‌درمانی مبتنی بر طرحواره با دکتر حمید بهرامی‌زاده"
                     data-meta="چهارشنبه‌ها از ساعت ۱۸ تا ۲۰:۳۰ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸ یا ۰۲۱۸۶۱۲۷۱۱۴"
                     data-image="<?= e($schemaPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
-              <img src="<?= e($schemaPoster) ?>" alt="" style="object-fit:contain;background:#003632">
+              <img src="<?= e($schemaPoster) ?>" alt="" style="object-position:90% center">
               <span class="home-workshop-caption"><strong>گروه‌درمانی مبتنی بر طرحواره</strong></span>
               <span class="home-workshop-badges">
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
@@ -43,7 +43,7 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
                     data-title="کاهش استرس بر اساس بهوشیاری (MBSR) با دکتر شیوا گرانمایه‌پور"
                     data-meta="دورهٔ پنجاه و یکم · ۸ جلسه · پنجشنبه‌ها از ساعت ۹:۳۰ تا ۱۲ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸"
                     data-image="<?= e($mbsrPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
-              <img src="<?= e($mbsrPoster) ?>" alt="" style="object-fit:contain;background:#093236">
+              <img src="<?= e($mbsrPoster) ?>" alt="">
               <span class="home-workshop-caption"><strong>MBSR با دکتر شیوا گرانمایه‌پور</strong></span>
               <span class="home-workshop-badges">
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
