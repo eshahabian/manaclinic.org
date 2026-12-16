@@ -288,6 +288,7 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
           <h2 id="upcoming-workshops-heading">برنامه‌های پیش رو</h2>
         </div>
       </div>
+      <?php if ($serviceKey === 'individual') require __DIR__ . '/schema_group_banner.php'; ?>
       <?php if ($workshopBanners): ?>
         <div class="home-workshop-track">
           <?php foreach ($workshopBanners as $promo): ?>
@@ -326,7 +327,7 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
             </button>
           <?php endforeach; ?>
         </div>
-      <?php else: ?>
+      <?php elseif ($serviceKey !== 'individual'): ?>
         <p class="muted home-workshop-empty">به‌زودی دوره‌های جدید اینجا اعلام می‌شود.</p>
       <?php endif; ?>
     </section>

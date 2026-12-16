@@ -24,7 +24,7 @@ $pageCanonical = url('/');
 $pageKeywords = 'مانا کلینیک, روانشناس سعادت آباد, رزرو نوبت روانشناسی, کارگاه روانشناسی, زوج درمانی, مشاوره اضطراب';
 require_once dirname(__DIR__) . '/includes/daily_quotes.php';
 $dailyQuote = daily_quote_for_date();
-$workshopBanners = function_exists('workshop_home_banners') ? workshop_home_banners($pdo, 3) : [];
+$workshopBanners = function_exists('workshop_home_banners') ? workshop_home_banners($pdo, 2) : [];
 $pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/home-redesign-v2.css')) . '?v=20261124-hero-spacing">';
 ob_start();
 ?>

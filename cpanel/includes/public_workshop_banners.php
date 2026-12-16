@@ -13,6 +13,8 @@ require_once __DIR__.'/workshop_presenters.php';
             <a class="articles-all-link" href="<?= e(url('/workshops')) ?>">مشاهده همه کارگاه‌ها ←</a>
           </div>
         <?php endif; ?>
+        <?php if (!empty($workshopArchive)): ?>
+        <?php require __DIR__ . '/schema_group_banner.php'; ?>
         <article class="mbsr-course-banner" dir="rtl">
           <a class="mbsr-course-link" href="tel:09101387838">
             <img src="<?= e(url('/assets/img/workshops/mbsr-51-banner-v4.webp')) ?>"
@@ -21,8 +23,22 @@ require_once __DIR__.'/workshop_presenters.php';
             <span class="mbsr-course-contact">تماس برای ثبت‌نام <bdi dir="ltr">۰۹۱۰ ۱۳۸ ۷۸۳۸</bdi></span>
           </a>
         </article>
-        <?php if ($workshopBanners): ?>
+        <?php endif; ?>
+        <?php if (empty($workshopArchive) || $workshopBanners): ?>
         <div class="home-workshop-track">
+          <?php if (empty($workshopArchive)): ?>
+            <?php $schemaPoster = url('/assets/img/workshops/schema-group-dec26.jpg') . '?v=096d5899'; ?>
+            <button type="button" class="home-workshop-banner" id="schema-group" data-workshop-banner
+                    data-title="گروه‌درمانی مبتنی بر طرحواره با دکتر حمید بهرامی‌زاده"
+                    data-meta="چهارشنبه‌ها از ساعت ۱۸ تا ۲۰:۳۰ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸ یا ۰۲۱۸۶۱۲۷۱۱۴"
+                    data-image="<?= e($schemaPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
+              <img src="<?= e($schemaPoster) ?>" alt="" style="object-fit:contain;background:#003632">
+              <span class="home-workshop-caption"><strong>گروه‌درمانی مبتنی بر طرحواره</strong></span>
+              <span class="home-workshop-badges">
+                <span class="home-workshop-badge">در حال ثبت‌نام</span>
+              </span>
+            </button>
+          <?php endif; ?>
           <?php foreach ($workshopBanners as $promo): ?>
             <?php
               $phase = workshop_promo_phase($promo);
