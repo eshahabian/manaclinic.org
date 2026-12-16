@@ -40,6 +40,7 @@ html[data-theme=dark] .mana-couples-eyebrow,html[data-theme=dark] .mana-couples-
 .mana-service-image{display:block;width:calc(100% + 3.2rem);max-width:none;height:auto;aspect-ratio:3/2;margin:-1.6rem -1.6rem .65rem;object-fit:cover;border-radius:0}
 .mana-home-v2 .home-daily-quote + .mana-welcome{padding-top:1.25rem}
 .mana-home-v2 .home-workshop-banners{padding-top:2.5rem}
+.mana-home-v2 .home-workshop-modal-photo{aspect-ratio:auto}
 .mana-home-v2 .home-workshop-banners .section-head{margin-bottom:.75rem}
 .mana-home-v2 .home-workshop-banners .section-head p{margin:.35rem 0 0}
 .mana-section-heading{display:flex;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.6rem}

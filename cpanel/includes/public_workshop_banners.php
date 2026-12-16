@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/workshop_presenters.php';
+$mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
 ?>
       <section class="home-workshop-banners" id="home-workshop-banners" aria-labelledby="home-workshop-heading" style="margin-top:0">
         <div class="section-head">
@@ -17,7 +18,7 @@ require_once __DIR__.'/workshop_presenters.php';
         <?php require __DIR__ . '/schema_group_banner.php'; ?>
         <article class="mbsr-course-banner" dir="rtl">
           <a class="mbsr-course-link" href="tel:09101387838">
-            <img src="<?= e(url('/assets/img/workshops/mbsr-51-banner-v4.webp')) ?>"
+            <img src="<?= e($mbsrPoster) ?>"
                  alt="پنجاه و یکمین دورهٔ کاهش استرس بر اساس بهوشیاری (MBSR) با دکتر شیوا گرانمایه‌پور. ۸ جلسه، پنجشنبه‌ها ساعت ۹:۳۰ تا ۱۲. در حال ثبت‌نام."
                  width="1536" height="1024" loading="lazy" decoding="async">
             <span class="mbsr-course-contact">تماس برای ثبت‌نام <bdi dir="ltr">۰۹۱۰ ۱۳۸ ۷۸۳۸</bdi></span>
@@ -34,6 +35,16 @@ require_once __DIR__.'/workshop_presenters.php';
                     data-image="<?= e($schemaPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
               <img src="<?= e($schemaPoster) ?>" alt="" style="object-fit:contain;background:#003632">
               <span class="home-workshop-caption"><strong>گروه‌درمانی مبتنی بر طرحواره</strong></span>
+              <span class="home-workshop-badges">
+                <span class="home-workshop-badge">در حال ثبت‌نام</span>
+              </span>
+            </button>
+            <button type="button" class="home-workshop-banner" id="mbsr-51" data-workshop-banner
+                    data-title="کاهش استرس بر اساس بهوشیاری (MBSR) با دکتر شیوا گرانمایه‌پور"
+                    data-meta="دورهٔ پنجاه و یکم · ۸ جلسه · پنجشنبه‌ها از ساعت ۹:۳۰ تا ۱۲ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸"
+                    data-image="<?= e($mbsrPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
+              <img src="<?= e($mbsrPoster) ?>" alt="" style="object-fit:contain;background:#093236">
+              <span class="home-workshop-caption"><strong>MBSR با دکتر شیوا گرانمایه‌پور</strong></span>
               <span class="home-workshop-badges">
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
               </span>
