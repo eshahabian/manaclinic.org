@@ -39,6 +39,15 @@ function staff_app_limited_doctor(array $user): bool
 
 function staff_app_path_allowed(array $user, string $path, string $method): bool
 {
+    if ($path === '/app/follow-up') {
+        return match ($method) {
+            'GET', 'POST' => (in_array($user['role'] ?? '', ['ADMIN','DOCTOR'], true) && staff_app_is_eshahabian($user))
+                || (($user['role'] ?? '') === 'DOCTOR'
+                    // Verified Atieh Garschi account, independent of editable display names.
+                    && hash('sha256', (string) ($user['id'] ?? '')) === '699614ddc6175c0584e17ebea71a3a0aec85bbfe56a341fe0a8bae5f9c9d99fd'),
+            default => false,
+        };
+    }
     if ($path === '/app/meeting-minutes') {
         return match ($method) {
             'GET' => meeting_minutes_can_read($GLOBALS['pdo'], $user),
@@ -2407,7 +2416,7 @@ function staff_app_render(string $active, string $title, string $description, st
     .sapp-avatar{width:38px;height:38px;border-radius:999px;background:#e7eeeb;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;color:#1c3d36;font-weight:800;border:2px solid #fff;box-shadow:0 2px 8px rgba(20,60,50,.08);text-decoration:none}
     .sapp-avatar img{width:100%;height:100%;object-fit:cover;display:block}
     .sapp-logout{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border-radius:999px;background:#1a9a8a;color:#fff;text-decoration:none;font-weight:800;font-size:.92rem}
-    .sapp-main{width:100%;max-width:min(32rem,100%);margin:0 auto;padding:.5rem 4vw calc(5.4rem + env(safe-area-inset-bottom))}
+    .sapp-main{width:100%;max-width:min(32rem,100%);margin:0 auto;padding:.5rem 4vw calc(6.9rem + env(safe-area-inset-bottom))}
     .sapp-hello h1{margin:8px 0 2px;font-size:1.28rem;font-weight:800;line-height:1.45;color:#1c3d36}
     .sapp-hello p{margin:0 0 14px;color:#8aa099;font-size:.92rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .sapp-hello-date{color:#1f8f7e;font-weight:700;font-size:.86rem;white-space:nowrap}
@@ -2430,17 +2439,22 @@ function staff_app_render(string $active, string $title, string $description, st
     .sapp-consult-ico{position:relative}
     .sapp-consult-badge{position:absolute;top:-.35rem;left:-.45rem;z-index:2;min-width:1.15rem;height:1.15rem;padding:0 .28rem;border-radius:999px;background:#e23b3b;color:#fff;font-size:.72rem;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 0 .12rem #fff;pointer-events:none}
     .sapp-consult-badge-inline{position:static;margin-inline-start:.45rem;vertical-align:.08rem;pointer-events:auto}
-    .sapp-nav{position:fixed;right:0;left:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:.35rem 1.5vw calc(.45rem + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e6eeea}
-    .sapp-nav a{display:flex;flex-direction:column;align-items:center;gap:1px;text-decoration:none;color:#8aa099;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700;min-width:0;text-align:center}
-    .sapp-nav a.is-active{color:#159688}
+    .sapp-nav{position:fixed;right:0;left:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;padding:0;background:transparent;border:0;overflow:visible}
+    .sapp-nav a,.sapp-nav .is-locked{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:.62rem 0 calc(.42rem + env(safe-area-inset-bottom));background:#fff;box-shadow:inset 0 1px 0 #e6eeea;text-align:center}
+    .sapp-nav a{text-decoration:none;color:#8aa099;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700}
+    .sapp-nav a.is-active{z-index:1;color:#159688;padding-top:calc(.62rem + 33px);background:#fff;box-shadow:none}
+    .sapp-nav a.is-active::before{content:"";position:absolute;z-index:1;left:50%;top:-4px;width:86px;height:86px;border-radius:50%;background:#f3f6f4;transform:translate(-50%,-50%);pointer-events:none}
     .sapp-nav.has-feedback{grid-template-columns:repeat(5,minmax(0,1fr))}
     .sapp-nav-ico{width:46px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:14px}
-    .sapp-nav a.is-active .sapp-nav-ico{background:#e7f6f3}
+    .sapp-nav a.is-active .sapp-nav-ico{position:absolute;z-index:2;top:-4px;left:50%;width:52px;height:52px;border-radius:50%;background:#1a9a8a;color:#fff;transform:translate(-50%,-50%);box-shadow:0 8px 16px rgba(26,154,138,.28)}
+    .sapp-nav.has-feedback a.is-active::before{width:66px;height:66px}
+    .sapp-nav.has-feedback a.is-active .sapp-nav-ico{width:46px;height:46px}
     .sapp-nav svg{width:22px;height:22px}
-    .sapp-badge{position:absolute;top:2px;left:50%;transform:translateX(-18px);min-width:1.1rem;height:1.1rem;padding:0 4px;border-radius:999px;background:#e07070;color:#fff;font-size:.68rem;display:inline-flex;align-items:center;justify-content:center}
-    .sapp-nav a{position:relative}
-    .sapp-nav .is-locked{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;text-align:center;color:#b7c4be;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700;opacity:.5;cursor:default;-webkit-user-select:none;user-select:none}
-    .sapp-fab{position:fixed;z-index:31;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;color:#1c3d36;text-decoration:none;font-weight:800;font-size:.92rem}
+    .sapp-nav a.is-active svg{width:24px;height:24px}
+    .sapp-badge{position:absolute;top:2px;left:50%;z-index:3;transform:translateX(-18px);min-width:1.1rem;height:1.1rem;padding:0 4px;border-radius:999px;background:#e07070;color:#fff;font-size:.68rem;display:inline-flex;align-items:center;justify-content:center}
+    .sapp-nav a.is-active .sapp-badge{top:-30px;left:calc(50% - 28px);transform:none;box-shadow:0 0 0 2px #fff}
+    .sapp-nav .is-locked{color:#b7c4be;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700;opacity:.5;cursor:default;-webkit-user-select:none;user-select:none}
+    .sapp-fab{position:fixed;z-index:31;right:18px;bottom:calc(7.2rem + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;color:#1c3d36;text-decoration:none;font-weight:800;font-size:.92rem}
     .sapp-fab-btn{width:54px;height:54px;border-radius:999px;background:#1a9a8a;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(26,154,138,.35)}
     .sapp-fab-btn svg{width:26px;height:26px}
     .sapp-profile{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:18px;padding:22px 16px;border-radius:22px;background:#fff;box-shadow:0 10px 28px rgba(28,70,58,.06)}
@@ -2473,7 +2487,7 @@ function staff_app_render(string $active, string $title, string $description, st
     body.sapp.is-thread .sapp-thread-head .sapp-thread-title{margin:0}
     body.sapp.is-thread .sapp-chat{flex:1 1 auto;min-height:0;height:auto;max-height:none;margin-top:clamp(.15rem,1.2vw,.3rem);padding:clamp(.35rem,2vw,.65rem) clamp(.3rem,1.8vw,.55rem);gap:clamp(.25rem,1.4vw,.4rem);border-radius:clamp(.7rem,3vw,1.1rem);overflow:auto;-webkit-overflow-scrolling:touch}
     body.sapp.is-thread .sapp-compose{flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:clamp(.25rem,1.4vw,.35rem);margin:0;padding:.25rem 0 .15rem;background:#f3f6f4}
-    body.sapp.is-thread .sapp-nav{position:static;flex:0 0 auto;padding-top:.15rem}
+    body.sapp.is-thread .sapp-nav{position:static;flex:0 0 auto;padding-top:2.4rem}
     body.sapp.is-thread .sapp-msg{padding:clamp(.22rem,1.4vw,.4rem) clamp(.35rem,1.8vw,.5rem) clamp(.12rem,.8vw,.25rem);border-radius:clamp(.5rem,2.4vw,.75rem)}
     body.sapp.is-thread .sapp-msg.is-mine{border-top-right-radius:.25rem}
     body.sapp.is-thread .sapp-msg.is-theirs{border-top-left-radius:.25rem}
@@ -2614,7 +2628,7 @@ function staff_app_render(string $active, string $title, string $description, st
     .sapp-seen-row small{color:#aaa}
     .sapp-seen-check{margin-inline-start:auto;color:#1fa855;font-weight:800}
     .sapp-hold-forward-title{margin:0;padding:10px 14px 4px;color:#aaa;font-size:.78rem}
-    .sapp-selectbar{position:fixed;right:16px;left:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px}
+    .sapp-selectbar{position:fixed;right:16px;left:16px;bottom:calc(7.4rem + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px}
     .sapp-selectbar button{flex:1;min-height:44px;border:0;border-radius:12px;background:#1c1c1e;color:#fff;font:inherit;font-weight:800}
     .sapp-selectbar .is-danger{background:#c44747}
     .sapp-checklist{direction:rtl}
