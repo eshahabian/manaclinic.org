@@ -592,6 +592,7 @@ if ($videoWatch):
 <?php
 $handoverBlock = $GLOBALS['handoverBlock'] ?? null;
 $adminStaffMsgBlock = $GLOBALS['adminStaffMsgBlock'] ?? null;
+$unpaidFollowupBlock = $GLOBALS['unpaidFollowupBlock'] ?? null;
 if ($adminStaffMsgBlock && $user && ($user['role'] ?? '') === 'SECRETARY'):
   $adminImg = trim((string) ($adminStaffMsgBlock['image_path'] ?? '')) !== '';
   $adminMsgId = (string) ($adminStaffMsgBlock['message_id'] ?? '');
@@ -652,6 +653,8 @@ if ($adminStaffMsgBlock && $user && ($user['role'] ?? '') === 'SECRETARY'):
     </form>
   </div>
 </div>
+<?php elseif ($unpaidFollowupBlock && $user && ($user['role'] ?? '') === 'SECRETARY' && function_exists('secretary_unpaid_followup_overlay_html')): ?>
+<?= secretary_unpaid_followup_overlay_html($unpaidFollowupBlock, '/secretary/unpaid-followup/ack', '/secretary/messages') ?>
 <?php endif; ?>
 <?php if (!empty($pageScripts)): ?>
   <?= $pageScripts ?>

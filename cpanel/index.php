@@ -117,6 +117,7 @@ require_once __DIR__ . '/includes/service_research.php';
 require_once __DIR__ . '/includes/articles.php';
 require_once __DIR__ . '/includes/handover.php';
 require_once __DIR__ . '/includes/admin_staff_messages.php';
+require_once __DIR__ . '/includes/secretary_unpaid_followup.php';
 require_once __DIR__ . '/includes/secretary_to_admin.php';
 require_once __DIR__ . '/includes/staff_board.php';
 require_once __DIR__ . '/includes/user_cleanup.php';
@@ -467,6 +468,7 @@ $routes = [
     'POST /secretary/handover' => 'actions/secretary_handover.php',
     'POST /secretary/handover/ack' => 'actions/secretary_handover_ack.php',
     'POST /secretary/admin-message/ack' => 'actions/secretary_admin_msg_ack.php',
+    'POST /secretary/unpaid-followup/ack' => 'actions/secretary_unpaid_followup_ack.php',
     'POST /secretary/to-admin' => 'actions/secretary_to_admin.php',
     'GET /staff/admin-message-image' => 'actions/admin_staff_message_image.php',
 

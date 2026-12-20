@@ -74,7 +74,7 @@ function sms_kind_recipient(string $kind): string
     if ($kind === 'doctor_appointment_booked') return 'ارسال تک‌نوبتی غیرفعال است؛ برنامه فردا هر شب ساعت ۲۰ ارسال می‌شود';
     if (str_starts_with($kind, 'doctor_appointment_')) return 'درمانگر انتخاب‌شده برای همان نوبت';
     return [
-        'doctor_daily_digest'=>'هر درمانگر، جداگانه؛ برنامه نوبت‌های تأییدشده فردا ساعت ۲۰ به وقت تهران',
+        'doctor_daily_digest'=>'هر درمانگر، جداگانه؛ برنامه نوبت‌های پرداخت‌شده و رزرو موقت فردا ساعت ۲۰ به وقت تهران',
         'therapist_copy'=>'عماد شهابیان (eshahabian)؛ فقط کپی برنامه شیوا گرانمایه‌پور و عطیه گارسچی',
         'workshop_registered'=>'مراجع ثبت‌نام‌شده در همان کارگاه',
         'workshop_reminder'=>'اعضای تأییدشده همان کارگاه',
@@ -1048,8 +1048,14 @@ function sms_doctor_digest_copy_allowed(PDO $pdo, string $doctorId): bool
     return in_array(strtolower(trim((string) $q->fetchColumn())), ['shgeranmaye', 'atieh'], true);
 }
 
+/** نوبت پرداخت‌شده و رزرو موقت؛ هر دو در برنامهٔ پیامکی درمانگر می‌آیند. */
+function sms_doctor_digest_statuses(): array
+{
+    return ['CONFIRMED', 'PENDING_PAYMENT'];
+}
+
 /**
- * خلاصه نوبت‌های تأییدشدهٔ یک روز برای درمانگرها.
+ * خلاصه نوبت‌های ثبت‌شدهٔ یک روز برای درمانگرها؛ پرداخت‌شده و پرداخت‌نشده.
  *
  * @param list<string>|null $doctorIds اگر null باشد همه؛ وگرنه فقط همین پروفایل‌ها
  * @return list<array{doctor_id:string,name:string,phone:?string,times:list<string>,slots:list<string>,body:string,slot_count:int}>
@@ -1064,6 +1070,7 @@ function sms_doctor_digests_for_date(PDO $pdo, string $ymd, ?array $doctorIds = 
         return [];
     }
 
+    $statusMarks = implode(',', array_fill(0, count(sms_doctor_digest_statuses()), '?'));
     $sql = "
       SELECT dp.id AS doctor_id, u.name AS doctor_name, u.phone AS doctor_phone, a.starts_at,
         patient.name AS patient_name
@@ -1072,12 +1079,12 @@ function sms_doctor_digests_for_date(PDO $pdo, string $ymd, ?array $doctorIds = 
       JOIN users u ON u.id = dp.user_id
       LEFT JOIN users patient ON patient.id = a.patient_id
       WHERE DATE(a.starts_at) = ?
-        AND a.status = 'CONFIRMED'
+        AND a.status IN ($statusMarks)
         AND dp.is_active = 1
         AND dp.is_approved = 1
         AND u.is_disabled = 0
     ";
-    $params = [$ymd];
+    $params = array_merge([$ymd], sms_doctor_digest_statuses());
     if ($doctorIds !== null) {
         $marks = implode(',', array_fill(0, count($doctorIds), '?'));
         $sql .= " AND dp.id IN ($marks)";
@@ -1249,7 +1256,7 @@ function sms_send_doctor_digests_manual(PDO $pdo, string $ymd, array $doctorIds)
         }
     }
     if ($result['queued'] === 0 && $result['errors'] === []) {
-        $result['errors'][] = 'برای این تاریخ و درمانگرهای انتخاب‌شده نوبت تأییدشده‌ای نیست.';
+        $result['errors'][] = 'برای این تاریخ و درمانگرهای انتخاب‌شده نوبت ثبت‌شده‌ای نیست.';
     }
 
     return $result;

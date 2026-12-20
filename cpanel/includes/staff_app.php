@@ -2735,6 +2735,19 @@ function staff_app_render(string $active, string $title, string $description, st
   <?php if ($isSecretary): ?>
     <script src="<?= e(url('/assets/js/secretary-idle.js')) ?>?v=20261001idle"></script>
   <?php endif; ?>
+  <?php
+    $unpaidFollowupBlock = $GLOBALS['unpaidFollowupBlock'] ?? null;
+    if (
+        !$locked
+        && $isSecretary
+        && is_array($unpaidFollowupBlock)
+        && empty($GLOBALS['adminStaffMsgBlock'])
+        && empty($GLOBALS['handoverBlock'])
+        && function_exists('secretary_unpaid_followup_overlay_html')
+    ) {
+        echo secretary_unpaid_followup_overlay_html($unpaidFollowupBlock, '/app/unpaid-followup/ack', '/app');
+    }
+  ?>
   <?php if (!empty($GLOBALS['pageScripts'])): ?>
     <?= $GLOBALS['pageScripts'] ?>
   <?php endif; ?>

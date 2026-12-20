@@ -28,18 +28,20 @@ foreach ($digests as $pack) {
     $digestById[(string) $pack['doctor_id']] = $pack;
 }
 
-/** @var list<string> $busyYmDs days (Y-m-d) with at least one CONFIRMED appointment in the selectable window */
+/** @var list<string> $busyYmDs days (Y-m-d) with at least one booked appointment in the selectable window */
 $busyYmDs = [];
+$digestStatuses = sms_doctor_digest_statuses();
+$digestStatusMarks = implode(',', array_fill(0, count($digestStatuses), '?'));
 $busyStmt = $pdo->prepare("
   SELECT DISTINCT DATE(a.starts_at) AS d
   FROM appointments a
   JOIN doctor_profiles dp ON dp.id = a.doctor_id
   JOIN users u ON u.id = dp.user_id
-  WHERE a.status = 'CONFIRMED'
+  WHERE a.status IN ($digestStatusMarks)
     AND dp.is_active = 1 AND dp.is_approved = 1 AND u.is_disabled = 0
     AND DATE(a.starts_at) BETWEEN ? AND ?
 ");
-$busyStmt->execute([$today, $maxYmd]);
+$busyStmt->execute(array_merge($digestStatuses, [$today, $maxYmd]));
 foreach ($busyStmt->fetchAll() ?: [] as $row) {
     $d = (string) ($row['d'] ?? '');
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) {
@@ -104,7 +106,7 @@ ob_start();
   <label class="label" for="digest-date-view">تاریخ نوبت‌ها</label>
   <input class="input" type="text" id="digest-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly
          value="<?= e($jalaliView) ?>" style="cursor:pointer;max-width:16rem">
-  <p class="muted" style="margin:0;font-size:.85rem">روز انتخاب‌شده: <?= e($dayLabel) ?> — روزهای قرمز در تقویم یعنی حداقل یک نوبت تأییدشده دارند.</p>
+  <p class="muted" style="margin:0;font-size:.85rem">روز انتخاب‌شده: <?= e($dayLabel) ?> — روزهای قرمز در تقویم یعنی حداقل یک نوبت پرداخت‌شده یا رزرو موقت دارند.</p>
   <p class="muted" style="margin:0;font-size:.8rem">
     میانبر:
     <a href="<?= e($digestBase . '?date=' . rawurlencode($today)) ?>">امروز</a>
@@ -153,7 +155,7 @@ ob_start();
                 <?= e(implode('، ', array_map(static fn(string $t): string => to_fa_digits($t), $pack['slots'] ?? $pack['times'] ?? []))) ?>
               </span>
             <?php else: ?>
-              <span class="muted">این روز نوبت تأییدشده ندارد</span>
+              <span class="muted">این روز نوبت ثبت‌شده ندارد</span>
             <?php endif; ?>
           </span>
         </label>

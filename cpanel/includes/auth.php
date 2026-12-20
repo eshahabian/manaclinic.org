@@ -431,6 +431,29 @@ function require_login(?array $roles = null): array
                 }
             }
         }
+        if (
+            function_exists('secretary_unpaid_followup_pending_for')
+            && empty($GLOBALS['adminStaffMsgBlock'])
+            && empty($GLOBALS['handoverBlock'])
+        ) {
+            $unpaidPending = secretary_unpaid_followup_pending_for($pdo, (string) $user['id']);
+            if ($unpaidPending) {
+                $GLOBALS['unpaidFollowupBlock'] = $unpaidPending;
+                $unpaidAllowed = [
+                    '/secretary/unpaid-followup/ack',
+                    '/app/unpaid-followup/ack',
+                    '/logout',
+                    '/secretary/heartbeat',
+                    '/session/ping',
+                    '/app/presence',
+                    '/app/push/subscribe',
+                ];
+                if ($method === 'POST' && !in_array($path ?? '', $unpaidAllowed, true)) {
+                    flash_set('error', 'ابتدا گزارش پرداخت‌های دیروز را ببینید و «پیگیری می‌شود» را بزنید.');
+                    redirect($onStaffApp ? '/app' : '/secretary/messages');
+                }
+            }
+        }
     }
     $roleName = (string) ($user['role'] ?? '');
     if ($roles && !in_array($roleName, $roles, true) && $roleName !== 'ADMIN') {

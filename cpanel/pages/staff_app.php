@@ -26,6 +26,11 @@ if (!staff_app_path_allowed($user, $path, $method)) {
     exit;
 }
 
+if ($path === '/app/unpaid-followup/ack' && $method === 'POST') {
+    require __DIR__ . '/../actions/secretary_unpaid_followup_ack.php';
+    exit;
+}
+
 if ($path === '/app/follow-up') {
     require __DIR__ . '/staff_follow_up.php';
     exit;
