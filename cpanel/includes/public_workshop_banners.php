@@ -31,7 +31,7 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
             <?php $schemaPoster = url('/assets/img/workshops/schema-group-dec26.jpg') . '?v=096d5899'; ?>
             <button type="button" class="home-workshop-banner" id="schema-group" data-workshop-banner
                     data-title="گروه‌درمانی مبتنی بر طرحواره با دکتر حمید بهرامی‌زاده"
-                    data-meta="چهارشنبه‌ها از ساعت ۱۸ تا ۲۰:۳۰ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸ یا ۰۲۱۸۶۱۲۷۱۱۴"
+                    data-meta="چهارشنبه‌ها · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸ یا ۰۲۱۸۶۱۲۷۱۱۴"
                     data-image="<?= e($schemaPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
               <img src="<?= e($schemaPoster) ?>" alt="" style="object-position:90% center">
               <span class="home-workshop-caption"><strong>گروه‌درمانی مبتنی بر طرحواره</strong></span>

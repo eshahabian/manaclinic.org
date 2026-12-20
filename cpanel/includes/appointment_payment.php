@@ -1,6 +1,21 @@
 <?php
 declare(strict_types=1);
 
+function appointment_notify_saved_note(PDO $pdo, array $before, string $note, array $actor): void
+{
+    if (!in_array($actor['role'] ?? '', ['ADMIN','SECRETARY'],true) || trim($note)===''
+        || trim($note)===trim((string)($before['staff_payment_note'] ?? ''))) {
+        return;
+    }
+    try {
+        require_once __DIR__ . '/staff_app.php';
+        require_once __DIR__ . '/follow_up.php';
+        follow_up_notify_staff_note($pdo,$before,$note,'sms_send_immediate');
+    } catch (Throwable $e) {
+        error_log('Staff note SMS unavailable after appointment update');
+    }
+}
+
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/staff_desk.php';
 require_once __DIR__ . '/patient_fee.php';
@@ -162,6 +177,7 @@ function staff_confirm_appointment_payment(
             appointment_save_room($pdo, $actor, $row, $roomNo);
             $pdo->prepare('UPDATE appointments SET staff_payment_note=? WHERE id=?')->execute([trim($note), $appointmentId]);
             $pdo->commit();
+            appointment_notify_saved_note($pdo,$row,$note,$actor);
             return ['appointment_id' => $appointmentId, 'patient_name' => (string) $row['patient_name'], 'starts_at' => (string) $row['starts_at']];
         }
 
@@ -231,6 +247,7 @@ function staff_confirm_appointment_payment(
         }
         appointment_save_room($pdo, $actor, $row, $roomNo);
         $pdo->commit();
+        appointment_notify_saved_note($pdo,$row,$note,$actor);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -403,6 +420,7 @@ function staff_confirm_appointment_unpaid(
         }
         appointment_save_room($pdo, $actor, $row, $roomNo);
         $pdo->commit();
+        appointment_notify_saved_note($pdo,$row,$note,$actor);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -568,6 +586,7 @@ function staff_approve_appointment_booking(PDO $pdo, string $appointmentId, arra
                 throw new RuntimeException('شماره کارت وارد صف پیامک نشد. دوباره تلاش کنید.');
             }
             $pdo->commit();
+            appointment_notify_saved_note($pdo,$row,$note,$actor);
         }
     } catch (Throwable $e) {
         if ($cardPilot && $pdo->inTransaction()) {

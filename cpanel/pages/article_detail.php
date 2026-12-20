@@ -156,6 +156,7 @@ ob_start();
   <?php if ($serviceKeys !== []): ?>
     <section class="clinic-match" aria-labelledby="article-services-title">
       <h2 id="article-services-title">خدمات مرتبط با این مقاله</h2>
+      <p>برای مقایسه روش‌های مشاوره و انتخاب جلسه، <a href="<?= e(url('/services')) ?>">راهنمای خدمات روانشناسی مانا</a> را ببینید.</p>
       <?php foreach ($serviceKeys as $key): ?>
         <a class="doctor-chip" href="<?= e(url('/services/' . $key)) ?>"><?= e(article_service_tag_options()[$key]) ?></a>
       <?php endforeach; ?>

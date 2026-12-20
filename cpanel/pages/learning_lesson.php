@@ -8,7 +8,7 @@ $learningEpisode = $learningEpisode ?? 1;
 $catalog = mana_learning_catalog();
 $series = $catalog[$learningSeries] ?? null;
 $lesson = $series['seasons'][$learningSeason]['lessons'][$learningEpisode] ?? null;
-if ($lesson === null) {
+if ($lesson === null || !mana_learning_lesson_public($lesson)) {
     http_response_code(404);
     require __DIR__ . '/404.php';
     return;

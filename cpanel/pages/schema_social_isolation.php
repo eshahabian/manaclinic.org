@@ -48,7 +48,7 @@ ob_start();
     <p>اگر این حس مرتب رابطه، کار یا جرئت وارد جمع شدن را مختل می‌کند، ارزیابی روان‌شناختی می‌تواند کمک کند کناره‌گیری محافظت‌کننده از این باور که «ذاتاً غریبه‌ام» جدا شود. در طرح‌واره‌درمانی، روش‌ها بسته به ارزیابی فرد انتخاب می‌شوند و زمان یا نتیجه برای همه یکسان نیست. <a href="https://schematherapysociety.org/Techniques">روش‌های طرح‌واره‌درمانی</a></p>
     <p>این صفحه جای ارزیابی فردی را نمی‌گیرد. <a class="learning-link" href="<?= e(url('/doctors')) ?>">آشنایی با درمانگران مانا ←</a></p>
   </section>
-  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/4')) ?>">طرح‌وارهٔ ۴</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a></nav>
+  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/schemas/4')) ?>">طرح‌وارهٔ ۴</a><a href="<?= e(url('/learn/schemas')) ?>">فهرست ۱۸ طرح‌واره</a><a href="<?= e(url('/learn/schemas/6')) ?>">طرح‌وارهٔ ۶</a></nav>
 </article>
 <?php
 $content = ob_get_clean();

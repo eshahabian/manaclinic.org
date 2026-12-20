@@ -35,7 +35,7 @@ ob_start();
     </ol>
     <p>اگر حرف‌زدن از ریشهٔ این حس شما را آشفته، بی‌حس یا در خطر می‌کند، تمرین را متوقف کنید. کار با خاطرهٔ آسیب‌زا جای درمانگر آموزش‌دیده است. در رابطهٔ همراه با تهدید یا خشونت، اولویت با امنیت است.</p>
   </section>
-  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/couples-therapy/season-1/episode-4')) ?>">قسمت چهارم</a><a href="<?= e(url('/learn/couples-therapy')) ?>">فهرست قسمت‌ها</a></nav>
+  <nav class="learning-lesson-nav"><a href="<?= e(url('/learn/couples-therapy/season-1/episode-4')) ?>">قسمت چهارم</a><a href="<?= e(url('/learn/couples-therapy')) ?>">فهرست قسمت‌ها</a><a href="<?= e(url('/learn/couples-therapy/season-1/episode-6')) ?>">قسمت ششم</a></nav>
 </article>
 <?php
 $content = ob_get_clean();

@@ -16,8 +16,9 @@ $pageDescription = $series['description'] ?? 'آرشیو مجموعه‌های �
 $pageCanonical = url('/learn' . ($seriesSlug !== null ? '/' . $seriesSlug : ''));
 $pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261129size216">';
 $learningViewCounts = $series !== null ? mana_learning_views($pdo, current_user()) : null;
-$allLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series) : [];
-$latestLesson = $allLessons[array_key_last($allLessons)] ?? null;
+$publicLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series) : [];
+$allLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series, false) : [];
+$latestLesson = $publicLessons[array_key_last($publicLessons)] ?? null;
 ob_start();
 ?>
 <div class="container-page section mana-learning">
@@ -53,11 +54,12 @@ ob_start();
     <aside class="learning-empty"><h2>مسیرهای تازهٔ یادگیری</h2><p>مجموعه‌های آموزشی بعدی هم با دسته‌بندی متناسب با موضوع، به همین آرشیو اضافه می‌شوند.</p></aside>
   <?php elseif ($seriesSlug === 'schemas'): ?>
     <p>در مدل کلاسیک یانگ، ۱۸ طرح‌وارهٔ ناسازگار اولیه معرفی شده است. شماره‌ها برای نظم فهرست‌اند و ترتیب اهمیت یا درمان را تعیین نمی‌کنند. <a class="learning-link" href="https://schematherapysociety.org/Schema-Therapy">منبع: انجمن بین‌المللی طرح‌واره‌درمانی</a></p>
+    <?php if (count(mana_learning_lessons('schemas', $series, false)) > count(mana_learning_lessons('schemas', $series))): ?><p>طرح‌واره‌های آماده هر جمعه ساعت ۹ صبح، به ترتیب شماره، منتشر می‌شوند.</p><?php endif; ?>
     <section aria-labelledby="schema-list-title"><h2 id="schema-list-title">فهرست ۱۸ طرح‌واره</h2><ol class="learning-episodes">
-      <?php foreach (mana_schema_names() as $schemaNumber => $schemaName): $schemaLesson = $series['seasons'][1]['lessons'][$schemaNumber] ?? null; ?>
-      <li><?php if ($schemaLesson): ?><a class="learning-episode" href="<?= e(url(mana_learning_lesson_path('schemas', 1, $schemaNumber))) ?>"><?php else: ?><div class="learning-episode"><?php endif; ?>
-        <span class="learning-episode-number">طرح‌وارهٔ <?= e(mana_learning_fa_number($schemaNumber)) ?></span><div><h3><?= e($schemaName) ?></h3><?php if ($schemaLesson): ?><p><?= e($schemaLesson['summary']) ?></p><?= mana_learning_view_badge($learningViewCounts, mana_learning_lesson_path('schemas', 1, $schemaNumber)) ?><?php endif; ?></div><?php if ($schemaLesson): ?><?= mana_learning_card_action($schemaLesson, 'خواندن راهنما ←') ?><?php else: ?><span class="learning-status">محتوا هنوز اضافه نشده</span><?php endif; ?>
-      <?php if ($schemaLesson): ?></a><?php else: ?></div><?php endif; ?></li>
+      <?php foreach (mana_schema_names() as $schemaNumber => $schemaName): $schemaLesson = $series['seasons'][1]['lessons'][$schemaNumber] ?? null; $schemaPublic = $schemaLesson && mana_learning_lesson_public($schemaLesson); ?>
+      <li><?php if ($schemaPublic): ?><a class="learning-episode" href="<?= e(url(mana_learning_lesson_path('schemas', 1, $schemaNumber))) ?>"><?php else: ?><div class="learning-episode"><?php endif; ?>
+        <span class="learning-episode-number">طرح‌وارهٔ <?= e(mana_learning_fa_number($schemaNumber)) ?></span><div><h3><?= e($schemaName) ?></h3><?php if ($schemaLesson): ?><p><?= e($schemaLesson['summary']) ?></p><?php if ($schemaPublic): ?><?= mana_learning_view_badge($learningViewCounts, mana_learning_lesson_path('schemas', 1, $schemaNumber)) ?><?php endif; ?><?php endif; ?></div><?php if ($schemaPublic): ?><?= mana_learning_card_action($schemaLesson, 'خواندن راهنما ←') ?><?php elseif ($schemaLesson): ?><span class="learning-status"><?= e(mana_learning_publish_label((string) $schemaLesson['publish_at'])) ?></span><?php else: ?><span class="learning-status">محتوا هنوز اضافه نشده</span><?php endif; ?>
+      <?php if ($schemaPublic): ?></a><?php else: ?></div><?php endif; ?></li>
       <?php endforeach; ?>
     </ol></section>
   <?php elseif (!$series['seasons']): ?>
@@ -68,13 +70,13 @@ ob_start();
     <section class="learning-season" id="season-<?= (int) $number ?>" aria-labelledby="season-title-<?= (int) $number ?>">
       <h2 id="season-title-<?= (int) $number ?>"><?= e($season['title']) ?></h2>
       <ol class="learning-episodes">
-      <?php foreach ($allLessons as $lesson): if ($lesson['season'] !== $number) continue; ?>
-        <li><a class="learning-episode" href="<?= e(url($lesson['path'])) ?>"><span class="learning-episode-number"><?= e($lesson['label']) ?></span><div><h3><?= e($lesson['title']) ?></h3><p><?= e($lesson['summary']) ?></p><span class="learning-status"><?= e($lesson['format']) ?></span><?= mana_learning_view_badge($learningViewCounts, $lesson['path']) ?></div><?= mana_learning_card_action($lesson, 'خواندن درس ←') ?></a></li>
+      <?php foreach ($allLessons as $lesson): if ($lesson['season'] !== $number) continue; $lessonPublic = mana_learning_lesson_public($lesson); ?>
+        <li><?php if ($lessonPublic): ?><a class="learning-episode" href="<?= e(url($lesson['path'])) ?>"><?php else: ?><div class="learning-episode"><?php endif; ?><span class="learning-episode-number"><?= e($lesson['label']) ?></span><div><h3><?= e($lesson['title']) ?></h3><p><?= e($lesson['summary']) ?></p><?php if ($lessonPublic): ?><span class="learning-status"><?= e($lesson['format']) ?></span><?= mana_learning_view_badge($learningViewCounts, $lesson['path']) ?><?php else: ?><span class="learning-status"><?= e(mana_learning_publish_label((string) $lesson['publish_at'])) ?></span><?php endif; ?></div><?php if ($lessonPublic): ?><?= mana_learning_card_action($lesson, 'خواندن درس ←') ?><?php endif; ?><?php if ($lessonPublic): ?></a><?php else: ?></div><?php endif; ?></li>
       <?php endforeach; ?>
       </ol>
     </section>
     <?php endforeach; ?>
-    <p class="learning-note">قسمت‌های بعدی پس از آماده‌شدن در همین فصل قرار می‌گیرند.</p>
+    <p class="learning-note"><?= count($allLessons) > count($publicLessons) ? 'قسمت‌های آماده، هر جمعه ساعت ۹ صبح به‌نوبت منتشر می‌شوند.' : 'قسمت‌های بعدی پس از آماده‌شدن در همین فصل قرار می‌گیرند.' ?></p>
   <?php endif; ?>
 </div>
 <?php

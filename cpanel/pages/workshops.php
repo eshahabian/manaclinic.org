@@ -15,6 +15,10 @@ ob_start();
     <span>همه کارگاه‌ها</span>
   </nav>
   <h1>همه دوره‌ها و کارگاه‌ها</h1>
+  <?php $stressGuide = $pdo->query("SELECT slug FROM articles WHERE published = 1 AND slug = 'student-stress-workshops' LIMIT 1")->fetchColumn(); ?>
+  <?php if ($stressGuide): ?>
+    <p>برای مقایسه دوره‌ها، <a href="<?= e(url('/articles/' . $stressGuide)) ?>">راهنمای انتخاب کارگاه مدیریت استرس دانشجویی</a> را بخوانید.</p>
+  <?php endif; ?>
   <?php require __DIR__ . '/../includes/public_workshop_banners.php'; ?>
 </div>
 <?php

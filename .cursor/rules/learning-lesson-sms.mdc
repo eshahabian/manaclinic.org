@@ -1,0 +1,20 @@
+---
+description: Send a lesson SMS with the topic whenever a new couples or schema lesson is published
+alwaysApply: true
+---
+
+# پیامک درس جدید
+
+When a new lesson is published in کاپل‌تراپی or طرح‌واره‌ها, send the patient SMS in the same turn. Do not wait for the user to ask.
+
+## Always do
+- Add the lesson to `mana_learning_catalog()` with its page and image, then upload those files so the live cron can see them.
+- The notice is one Persian SMS, at most 70 characters, and it includes the lesson topic.
+- Couples: `مانا کلینیک: کاپل‌تراپی؛ ` plus the lesson title.
+- Schemas: `مانا کلینیک: طرح‌واره ` plus the schema name, with ` / ` written as ` و `.
+- Recipients stay the existing patient list, one message per phone. Do not add a second copy when that episode is already `SENT`.
+- After publishing, check the outbox for that episode and say whether it was accepted. `SENT` means the panel accepted it, not that every handset showed it.
+
+## Never
+- Send the series name alone, without the lesson topic.
+- Send the same episode again to everyone because one phone did not show it. Check that number first.

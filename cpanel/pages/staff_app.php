@@ -26,6 +26,11 @@ if (!staff_app_path_allowed($user, $path, $method)) {
     exit;
 }
 
+if ($path === '/app/follow-up') {
+    require __DIR__ . '/staff_follow_up.php';
+    exit;
+}
+
 if ($path === '/app/meeting-minutes') {
     require __DIR__ . '/staff_meeting_minutes.php';
     exit;
@@ -592,6 +597,18 @@ if ($section === 'home') {
       <p><span><?= staff_app_limited_doctor($user) ? 'برنامه درمانگر' : 'داشبورد مدیریتی' ?></span><span class="sapp-hello-date"><?= e($helloJalali) ?> <i>·</i> <bdi dir="ltr"><?= e($helloGregorian) ?></bdi></span></p>
     </div>
     <div class="sapp-grid">
+      <?php if (staff_app_path_allowed($user, '/app/follow-up', 'GET')): ?>
+      <a class="sapp-tile" href="<?= e(url('/app/follow-up')) ?>">
+        <span class="sapp-ico sapp-ico-green follow-up-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 3h2.5a1.5 1.5 0 0 1 1.45 1.12l.85 3.3a1.5 1.5 0 0 1-.4 1.45L8 10.25A15 15 0 0 0 13.75 16l1.38-1.4a1.5 1.5 0 0 1 1.45-.4l3.3.85A1.5 1.5 0 0 1 21 16.5V19a2 2 0 0 1-2.2 2A17.7 17.7 0 0 1 3 5.2 2 2 0 0 1 5 3Z"/>
+            <path d="m13.5 6.5 2.4 2.4L21 3.8"/>
+          </svg>
+        </span>
+        <strong>پیگیری مراجعان</strong>
+        <em>Client Follow-up</em>
+      </a>
+      <?php endif; ?>
       <?php if (staff_app_home_tile_allowed($user, '/app/meeting-minutes')): ?>
       <a class="sapp-tile" href="<?= e(url('/app/meeting-minutes')) ?>">
         <span class="sapp-ico sapp-ico-teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 3h4"/></svg></span>
@@ -944,7 +961,8 @@ if ($section === 'rooms') {
     }
     if ($canManageApp) {
         try {
-            $roomPatients = $pdo->query("SELECT id, name, phone FROM users WHERE role='PATIENT' AND COALESCE(is_disabled,0)=0 ORDER BY name ASC")->fetchAll() ?: [];
+            require_once __DIR__ . '/../includes/follow_up.php';
+            $roomPatients = $pdo->query("SELECT id, name, phone FROM users u WHERE " . FOLLOW_UP_PATIENT_SQL . " AND COALESCE(is_disabled,0)=0 ORDER BY name ASC")->fetchAll() ?: [];
             $roomDoctors = $pdo->query("
               SELECT dp.id, u.name, dp.specialty
               FROM doctor_profiles dp

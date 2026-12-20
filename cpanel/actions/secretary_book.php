@@ -18,7 +18,8 @@ $patientId = post('patient_id');
 $doctorId = post('doctor_id');
 $date = post('date');
 $time = post('time');
-$notes = post('notes') ?: null;
+$notes = post('notes');
+$notes = preg_match('/[^\s\p{C}]/u', $notes) ? $notes : null;
 $sessionMode = function_exists('appointment_normalize_session_mode')
     ? appointment_normalize_session_mode(post('session_mode'))
     : 'IN_PERSON';
@@ -333,6 +334,19 @@ try {
         user_referral_stamp_payment($pdo, $rowPayId, $patientId, $amount);
     }
     $pdo->commit();
+
+    // A series shares one note. Notify once, after the entire booking succeeds.
+    if ($notes !== null && ($user['role'] ?? '') === 'SECRETARY') {
+        try {
+            require_once __DIR__ . '/../includes/staff_app.php';
+            require_once __DIR__ . '/../includes/follow_up.php';
+            if (follow_up_notify_booking_note($pdo, $appointmentId, $actorId, 'sms_send_immediate') < 2) {
+                error_log('Booking note SMS not confirmed for both recipients');
+            }
+        } catch (Throwable $ignored) {
+            error_log('Booking note SMS unavailable after booking');
+        }
+    }
 
     $patientNameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
     $patientNameStmt->execute([$patientId]);

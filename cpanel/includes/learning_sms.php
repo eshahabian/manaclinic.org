@@ -3,6 +3,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/learning.php';
 
+function learning_sms_one_segment(string $body): string
+{
+    $body = trim($body);
+    if (mb_strlen($body) <= 70) return $body;
+    return rtrim(mb_substr($body, 0, 69)) . '…';
+}
+
 function learning_sms_new_episodes(): array
 {
     $seriesNames = ['couples-therapy' => 'کاپل‌تراپی', 'schemas' => 'طرح‌واره‌ها'];
@@ -11,19 +18,24 @@ function learning_sms_new_episodes(): array
     $catalog = mana_learning_catalog();
     $episodes = [];
     foreach ($seriesNames as $slug => $name) {
+        // Unpublished lessons stay out of this list until their Friday 09:00 slot.
         foreach (mana_learning_lessons($slug, $catalog[$slug]) as $lesson) {
             $number = $lesson['season'] . ':' . $lesson['episode'];
             if (in_array($number, $existingEpisodes, true)
+                || !mana_learning_lesson_public($lesson)
                 || !is_file(__DIR__ . '/../pages/' . $lesson['template'])) {
                 continue;
             }
-            // One Persian SMS is 70 characters. The full lesson title crossed that line.
+            // One Persian SMS is 70 characters. Couples uses the lesson title;
+            // schemas use the schema name. Both stay on a single segment.
             $topic = $slug === 'schemas'
-                ? (mana_schema_names()[(int) $lesson['episode']] ?? $name)
-                : $name;
-            $episodes[$slug . ':' . $number] = $slug === 'schemas'
-                ? 'مانا کلینیک: طرح‌واره ' . $topic
-                : 'مانا کلینیک: درس جدید ' . $topic . ' منتشر شد.';
+                ? str_replace(' / ', ' و ', (string) (mana_schema_names()[(int) $lesson['episode']] ?? $name))
+                : (string) $lesson['title'];
+            $episodes[$slug . ':' . $number] = learning_sms_one_segment(
+                $slug === 'schemas'
+                    ? 'مانا کلینیک: طرح‌واره ' . $topic
+                    : 'مانا کلینیک: کاپل‌تراپی؛ ' . $topic
+            );
         }
     }
     return $episodes;
