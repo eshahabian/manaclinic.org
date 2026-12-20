@@ -5348,6 +5348,43 @@ html[dir="ltr"] .binder-body {
   flex-wrap: wrap;
   margin-top: 1.15rem;
 }
+.unpaid-followup-card .handover-body,
+.unpaid-followup-body {
+  margin-top: .65rem;
+  padding: .65rem .75rem;
+  line-height: 1.45;
+  white-space: normal;
+}
+.unpaid-followup-intro {
+  margin: 0 0 .45rem;
+}
+.unpaid-followup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.unpaid-followup-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .6rem;
+  padding: .32rem 0;
+  border-top: 1px solid rgba(28, 61, 54, .08);
+}
+.unpaid-followup-who {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.unpaid-followup-pay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: 0;
+}
+.unpaid-followup-card .handover-actions {
+  margin-top: .75rem;
+}
 .admin-password-plain {
   display: inline-block;
   padding: .25rem .55rem;

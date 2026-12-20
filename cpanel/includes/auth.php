@@ -441,7 +441,9 @@ function require_login(?array $roles = null): array
                 $GLOBALS['unpaidFollowupBlock'] = $unpaidPending;
                 $unpaidAllowed = [
                     '/secretary/unpaid-followup/ack',
+                    '/secretary/unpaid-followup/pay',
                     '/app/unpaid-followup/ack',
+                    '/app/unpaid-followup/pay',
                     '/logout',
                     '/secretary/heartbeat',
                     '/session/ping',

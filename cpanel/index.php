@@ -469,6 +469,7 @@ $routes = [
     'POST /secretary/handover/ack' => 'actions/secretary_handover_ack.php',
     'POST /secretary/admin-message/ack' => 'actions/secretary_admin_msg_ack.php',
     'POST /secretary/unpaid-followup/ack' => 'actions/secretary_unpaid_followup_ack.php',
+    'POST /secretary/unpaid-followup/pay' => 'actions/secretary_unpaid_followup_pay.php',
     'POST /secretary/to-admin' => 'actions/secretary_to_admin.php',
     'GET /staff/admin-message-image' => 'actions/admin_staff_message_image.php',
 
