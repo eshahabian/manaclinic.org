@@ -242,6 +242,14 @@ ob_start();
     #secretary-book-form .sec-booking-row--payment { grid-template-columns:repeat(3,minmax(0,1fr)); }
     #secretary-book-form .sec-booking-row > div { min-width:0; }
     #secretary-book-form .sec-booking-row .input { width:100%; min-width:0; }
+    #secretary-book-form .sec-booking-row .input:disabled {
+      background-color:#f0f1f3;
+      border-color:#d6d9de;
+      color:#737983;
+      opacity:1;
+      cursor:not-allowed;
+      -webkit-text-fill-color:#737983;
+    }
     #secretary-book-form .sec-booking-row > [hidden] { display:none !important; }
     #secretary-book-form .sec-booking-row .sec-booking-row-hint { grid-column:1 / -1; margin:0; }
     #secretary-book-form .sec-repeat-toggle-cell { min-height:2.75rem; display:flex; align-items:center; }
@@ -268,7 +276,7 @@ ob_start();
     <div class="sec-repeat-toggle-cell">
       <label><input type="checkbox" id="sec-repeat-toggle"> تکرار نوبت</label>
     </div>
-    <div id="sec-repeat-interval" hidden>
+    <div id="sec-repeat-interval">
       <label class="label" for="sec-repeat">فاصلهٔ تکرار</label>
       <select class="input" name="repeat_every" id="sec-repeat" disabled>
         <option value="week">هر هفته</option>
@@ -276,9 +284,9 @@ ob_start();
         <option value="month">هر ماه شمسی</option>
       </select>
     </div>
-    <div id="sec-repeat-count" hidden>
-      <label class="label" for="sec-repeat-n">تعداد کل جلسات در همین ساعت (۲ تا ۱۲)</label>
-      <input class="input" id="sec-repeat-n" name="repeat_count" type="text" inputmode="numeric" autocomplete="off" value="4">
+    <div id="sec-repeat-count">
+      <label class="label" for="sec-repeat-n">تعداد کل جلسات در همین ساعت</label>
+      <input class="input" id="sec-repeat-n" name="repeat_count" type="text" inputmode="numeric" autocomplete="off" value="4" disabled>
     </div>
     <p class="muted sec-booking-row-hint" id="sec-repeat-hint" hidden style="font-size:.82rem;line-height:1.7">در صورت انتخاب رزرو نهایی، فقط نوبت اول نهایی است و نوبت‌های بعدی رزرو موقت می‌مانند. اگر در یکی از روزها درمانگر نباشد یا اتاق پر باشد، همان نوبت رد می‌شود و بقیه ثبت می‌شوند.</p>
   </div>
@@ -299,7 +307,7 @@ ob_start();
         <?php endif; ?>
       </select>
     </div>
-    <div id="sec-repeat-payment" hidden>
+    <div id="sec-repeat-payment">
       <label class="label" for="sec-paid-scope">جلسات پرداخت شده</label>
       <select class="input" id="sec-paid-scope" name="paid_scope" disabled>
         <option value="first">فقط نوبت اول</option>
@@ -307,7 +315,7 @@ ob_start();
         <option value="count">تعداد مشخص</option>
       </select>
     </div>
-    <div id="sec-paid-count-box" hidden>
+    <div id="sec-paid-count-box">
       <label class="label" for="sec-paid-count">تعداد جلسات پرداخت شده (با احتساب نوبت اول)</label>
       <input class="input" id="sec-paid-count" name="paid_count" type="number" inputmode="numeric" min="1" max="4" step="1" value="1" disabled>
     </div>
@@ -967,7 +975,6 @@ $secretaryBookScripts = '
     if (!repeatPayment || !paidScope || !paidCountBox || !paidCountEl) return;
     var methodEl = document.getElementById("sec-pay-method");
     var enabled = !!(repeatToggle && repeatToggle.checked && methodEl && methodEl.value === "paid");
-    repeatPayment.hidden = !enabled;
     var repeatPaymentHint = document.getElementById("sec-repeat-payment-hint");
     if (repeatPaymentHint) repeatPaymentHint.hidden = !enabled;
     paidScope.disabled = !enabled;
@@ -976,15 +983,13 @@ $secretaryBookScripts = '
     var total = Math.max(2, Math.min(12, Number(digits) || 2));
     paidCountEl.max = String(total);
     var specified = enabled && paidScope.value === "count";
-    paidCountBox.hidden = !specified;
     paidCountEl.disabled = !specified;
     paidCountEl.required = specified;
   }
   function syncRepeat(){
     if (!repeatToggle || !repeatEl || !repeatInterval || !repeatBox) return;
     repeatEl.disabled = !repeatToggle.checked;
-    repeatInterval.hidden = !repeatToggle.checked;
-    repeatBox.hidden = !repeatToggle.checked;
+    if (repeatCountEl) repeatCountEl.disabled = !repeatToggle.checked;
     var repeatHint = document.getElementById("sec-repeat-hint");
     if (repeatHint) repeatHint.hidden = !repeatToggle.checked;
     syncRepeatPayment();
