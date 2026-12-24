@@ -14,20 +14,7 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
             <a class="articles-all-link" href="<?= e(url('/workshops')) ?>">مشاهده همه کارگاه‌ها ←</a>
           </div>
         <?php endif; ?>
-        <?php if (!empty($workshopArchive)): ?>
-        <?php require __DIR__ . '/schema_group_banner.php'; ?>
-        <article class="mbsr-course-banner" dir="rtl">
-          <a class="mbsr-course-link" href="tel:09101387838">
-            <img src="<?= e($mbsrPoster) ?>"
-                 alt="پنجاه و یکمین دورهٔ کاهش استرس بر اساس بهوشیاری (MBSR) با دکتر شیوا گرانمایه‌پور. ۸ جلسه، پنجشنبه‌ها ساعت ۹:۳۰ تا ۱۲. در حال ثبت‌نام."
-                 width="1536" height="1024" loading="lazy" decoding="async">
-            <span class="mbsr-course-contact">تماس برای ثبت‌نام <bdi dir="ltr">۰۹۱۰ ۱۳۸ ۷۸۳۸</bdi></span>
-          </a>
-        </article>
-        <?php endif; ?>
-        <?php if (empty($workshopArchive) || $workshopBanners): ?>
         <div class="home-workshop-track">
-          <?php if (empty($workshopArchive)): ?>
             <?php $schemaPoster = url('/assets/img/workshops/schema-group-dec26.jpg') . '?v=096d5899'; ?>
             <button type="button" class="home-workshop-banner" id="schema-group" data-workshop-banner
                     data-title="گروه‌درمانی مبتنی بر طرحواره با دکتر حمید بهرامی‌زاده"
@@ -49,7 +36,6 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
               </span>
             </button>
-          <?php endif; ?>
           <?php foreach ($workshopBanners as $promo): ?>
             <?php
               $phase = workshop_promo_phase($promo);
@@ -92,7 +78,6 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
             </button>
           <?php endforeach; ?>
         </div>
-        <?php endif; ?>
       </section>
 
       <div id="home-workshop-modal" class="home-workshop-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="home-workshop-modal-title">
