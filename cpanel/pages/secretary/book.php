@@ -232,17 +232,42 @@ ob_start();
     <div class="stack" data-room-segments></div>
   </section>
 
-  <div>
-    <label class="label" for="sec-appointment-status">وضعیت نوبت</label>
-    <select class="input" name="appointment_status" id="sec-appointment-status" required>
-      <option value="PENDING_PAYMENT">رزرو موقت</option>
-      <option value="CONFIRMED" selected>رزرو نهایی</option>
-      <option value="CANCELLED">لغو نوبت</option>
-    </select>
-  </div>
+  <style>
+    #secretary-book-form .sec-booking-row {
+      display:grid;
+      gap:.65rem;
+      align-items:end;
+    }
+    #secretary-book-form .sec-booking-row--repeat { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    #secretary-book-form .sec-booking-row--payment { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    #secretary-book-form .sec-booking-row > div { min-width:0; }
+    #secretary-book-form .sec-booking-row .input { width:100%; min-width:0; }
+    #secretary-book-form .sec-booking-row > [hidden] { display:none !important; }
+    #secretary-book-form .sec-booking-row .sec-booking-row-hint { grid-column:1 / -1; margin:0; }
+    #secretary-book-form .sec-repeat-toggle-cell { min-height:2.75rem; display:flex; align-items:center; }
+    #secretary-book-form .sec-repeat-toggle-cell label { display:flex; align-items:center; gap:.4rem; margin:0; }
+    @media (max-width:760px) {
+      #secretary-book-form .sec-booking-row--repeat,
+      #secretary-book-form .sec-booking-row--payment { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width:420px) {
+      #secretary-book-form .sec-booking-row--repeat,
+      #secretary-book-form .sec-booking-row--payment { grid-template-columns:minmax(0,1fr); }
+    }
+  </style>
 
-  <div>
-    <label><input type="checkbox" id="sec-repeat-toggle"> تکرار نوبت</label>
+  <div class="sec-booking-row sec-booking-row--repeat">
+    <div>
+      <label class="label" for="sec-appointment-status">وضعیت نوبت</label>
+      <select class="input" name="appointment_status" id="sec-appointment-status" required>
+        <option value="PENDING_PAYMENT">رزرو موقت</option>
+        <option value="CONFIRMED" selected>رزرو نهایی</option>
+        <option value="CANCELLED">لغو نوبت</option>
+      </select>
+    </div>
+    <div class="sec-repeat-toggle-cell">
+      <label><input type="checkbox" id="sec-repeat-toggle"> تکرار نوبت</label>
+    </div>
     <div id="sec-repeat-interval" hidden>
       <label class="label" for="sec-repeat">فاصلهٔ تکرار</label>
       <select class="input" name="repeat_every" id="sec-repeat" disabled>
@@ -251,47 +276,48 @@ ob_start();
         <option value="month">هر ماه شمسی</option>
       </select>
     </div>
-    <div id="sec-repeat-count" style="display:none;margin-top:.65rem">
+    <div id="sec-repeat-count" hidden>
       <label class="label" for="sec-repeat-n">تعداد کل جلسات در همین ساعت (۲ تا ۱۲)</label>
-      <input class="input" id="sec-repeat-n" name="repeat_count" type="text" inputmode="numeric" autocomplete="off" value="4" style="max-width:8rem">
-      <p class="muted" style="margin:.35rem 0 0;font-size:.82rem;line-height:1.7">در صورت انتخاب رزرو نهایی، فقط نوبت اول نهایی است و نوبت‌های بعدی رزرو موقت می‌مانند. اگر در یکی از روزها درمانگر نباشد یا اتاق پر باشد، همان نوبت رد می‌شود و بقیه ثبت می‌شوند.</p>
+      <input class="input" id="sec-repeat-n" name="repeat_count" type="text" inputmode="numeric" autocomplete="off" value="4">
     </div>
+    <p class="muted sec-booking-row-hint" id="sec-repeat-hint" hidden style="font-size:.82rem;line-height:1.7">در صورت انتخاب رزرو نهایی، فقط نوبت اول نهایی است و نوبت‌های بعدی رزرو موقت می‌مانند. اگر در یکی از روزها درمانگر نباشد یا اتاق پر باشد، همان نوبت رد می‌شود و بقیه ثبت می‌شوند.</p>
+  </div>
+
+  <div class="sec-booking-row sec-booking-row--payment">
+    <div>
+      <label class="label" for="sec-pay-method">وضعیت پرداخت</label>
+      <select class="input" name="pay_method" id="sec-pay-method" required>
+        <?php if (function_exists('patient_wallet_paused') && patient_wallet_paused()): ?>
+        <option value="paid">پرداخت شده</option>
+        <option value="unpaid">پرداخت نشده</option>
+        <?php else: ?>
+        <option value="paid" data-foreign-currency hidden disabled>پرداخت شده</option>
+        <option value="unpaid" data-foreign-currency hidden disabled>پرداخت نشده</option>
+        <option value="wallet">از کیف پول مراجع</option>
+        <option value="card">کارت به کارت، با آپلود فیش</option>
+        <option value="later">بعداً پرداخت می‌کند</option>
+        <?php endif; ?>
+      </select>
+    </div>
+    <div id="sec-repeat-payment" hidden>
+      <label class="label" for="sec-paid-scope">جلسات پرداخت شده</label>
+      <select class="input" id="sec-paid-scope" name="paid_scope" disabled>
+        <option value="first">فقط نوبت اول</option>
+        <option value="all">همه جلسات</option>
+        <option value="count">تعداد مشخص</option>
+      </select>
+    </div>
+    <div id="sec-paid-count-box" hidden>
+      <label class="label" for="sec-paid-count">تعداد جلسات پرداخت شده (با احتساب نوبت اول)</label>
+      <input class="input" id="sec-paid-count" name="paid_count" type="number" inputmode="numeric" min="1" max="4" step="1" value="1" disabled>
+    </div>
+    <p class="muted sec-booking-row-hint" id="sec-pay-hint" style="font-size:.8rem"><?= (function_exists('patient_wallet_paused') && patient_wallet_paused()) ? 'نوبت ثبت می‌شود و پرداخت‌شده به حساب می‌آید.' : 'مبلغ حق جلسه از کیف پول مراجع کم می‌شود.' ?></p>
+    <p class="muted sec-booking-row-hint" id="sec-repeat-payment-hint" hidden style="font-size:.82rem">پرداخت از نوبت اول به ترتیب تاریخ جلسات ثبت می‌شود.</p>
   </div>
 
   <div>
     <label class="label">یادداشت (اختیاری)</label>
     <textarea class="input" name="notes" id="notes" rows="3" data-emoji-field></textarea>
-  </div>
-
-  <div>
-    <label class="label" for="sec-pay-method">وضعیت پرداخت</label>
-    <select class="input" name="pay_method" id="sec-pay-method" required>
-      <?php if (function_exists('patient_wallet_paused') && patient_wallet_paused()): ?>
-      <option value="paid">پرداخت شده</option>
-      <option value="unpaid">پرداخت نشده</option>
-      <?php else: ?>
-      <option value="paid" data-foreign-currency hidden disabled>پرداخت شده</option>
-      <option value="unpaid" data-foreign-currency hidden disabled>پرداخت نشده</option>
-      <option value="wallet">از کیف پول مراجع</option>
-      <option value="card">کارت به کارت، با آپلود فیش</option>
-      <option value="later">بعداً پرداخت می‌کند</option>
-      <?php endif; ?>
-    </select>
-    <p class="muted" id="sec-pay-hint" style="margin:.35rem 0 0;font-size:.8rem"><?= (function_exists('patient_wallet_paused') && patient_wallet_paused()) ? 'نوبت ثبت می‌شود و پرداخت‌شده به حساب می‌آید.' : 'مبلغ حق جلسه از کیف پول مراجع کم می‌شود.' ?></p>
-  </div>
-
-  <div id="sec-repeat-payment" hidden>
-    <label class="label" for="sec-paid-scope">جلسات پرداخت شده</label>
-    <select class="input" id="sec-paid-scope" name="paid_scope" disabled>
-      <option value="first">فقط نوبت اول</option>
-      <option value="all">همه جلسات</option>
-      <option value="count">تعداد مشخص</option>
-    </select>
-    <div id="sec-paid-count-box" hidden style="margin-top:.65rem">
-      <label class="label" for="sec-paid-count">تعداد جلسات پرداخت شده (با احتساب نوبت اول)</label>
-      <input class="input" id="sec-paid-count" name="paid_count" type="number" inputmode="numeric" min="1" max="4" step="1" value="1" disabled style="max-width:8rem">
-    </div>
-    <p class="muted" style="margin:.35rem 0 0;font-size:.82rem">پرداخت از نوبت اول به ترتیب تاریخ جلسات ثبت می‌شود.</p>
   </div>
 
   <?php if (!function_exists('receipt_upload_paused') || !receipt_upload_paused()): ?>
@@ -942,6 +968,8 @@ $secretaryBookScripts = '
     var methodEl = document.getElementById("sec-pay-method");
     var enabled = !!(repeatToggle && repeatToggle.checked && methodEl && methodEl.value === "paid");
     repeatPayment.hidden = !enabled;
+    var repeatPaymentHint = document.getElementById("sec-repeat-payment-hint");
+    if (repeatPaymentHint) repeatPaymentHint.hidden = !enabled;
     paidScope.disabled = !enabled;
     if (!enabled) paidScope.value = "first";
     var digits = String(repeatCountEl ? repeatCountEl.value : "").replace(/[۰-۹]/g, function(d){return String(d.charCodeAt(0) - 1776);}).replace(/[^0-9]/g, "");
@@ -956,7 +984,9 @@ $secretaryBookScripts = '
     if (!repeatToggle || !repeatEl || !repeatInterval || !repeatBox) return;
     repeatEl.disabled = !repeatToggle.checked;
     repeatInterval.hidden = !repeatToggle.checked;
-    repeatBox.style.setProperty("display", repeatToggle.checked ? "block" : "none", "important");
+    repeatBox.hidden = !repeatToggle.checked;
+    var repeatHint = document.getElementById("sec-repeat-hint");
+    if (repeatHint) repeatHint.hidden = !repeatToggle.checked;
     syncRepeatPayment();
   }
   if (repeatToggle) repeatToggle.addEventListener("change", syncRepeat);
