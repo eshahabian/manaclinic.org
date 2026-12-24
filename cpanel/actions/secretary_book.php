@@ -63,6 +63,20 @@ if ($patientId !== '') {
         flash_set('error', 'این کاربر غیرفعال است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
         $bookRedirect('/secretary/appointments?tab=new');
     }
+    if (function_exists('secretary_patient_creator_unknown')) {
+        $creatorStmt = $pdo->prepare("
+          SELECT u.role, cu.name AS created_by_name, cu.username AS created_by_username, cu.role AS created_by_role
+          FROM users u
+          LEFT JOIN users cu ON cu.id = u.created_by_user_id
+          WHERE u.id=? LIMIT 1
+        ");
+        $creatorStmt->execute([$patientId]);
+        $creatorRow = $creatorStmt->fetch() ?: [];
+        if ($creatorRow && secretary_patient_creator_unknown($creatorRow)) {
+            flash_set('error', 'ثبت‌کننده این مراجعه‌کننده نامشخص است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
+            $bookRedirect('/secretary/appointments?tab=new');
+        }
+    }
 }
 
 if ($patientId !== '' && function_exists('secretary_complete_patient_profile')) {
@@ -124,6 +138,11 @@ if (appointment_has_overlap($pdo, $doctorId, $startsAt, $endsAt)) {
 }
 
 $payMethod = (string) post('pay_method');
+$requestedStatus = (string) post('appointment_status');
+if ($requestedStatus !== '' && !in_array($requestedStatus, ['PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED'], true)) {
+    flash_set('error', 'وضعیت نوبت نامعتبر است.');
+    $bookRedirect('/secretary/appointments?tab=new');
+}
 $walletPaused = function_exists('patient_wallet_paused') && patient_wallet_paused();
 $receiptPaused = function_exists('receipt_upload_paused') && receipt_upload_paused();
 if ($walletPaused) {
@@ -152,6 +171,15 @@ $amount = $amount ?? 0;
 if ($amountUsd !== null || $amountGbp !== null || $amountEur !== null) {
     $walletPaused = true;
     $payMethod = post('pay_method') === 'paid' ? 'paid' : 'unpaid';
+}
+// Old cached forms may omit appointment_status; keep their previous first-session behaviour.
+if ($requestedStatus === '') {
+    $requestedStatus = in_array($payMethod, ['paid', 'wallet', 'card'], true) ? 'CONFIRMED' : 'PENDING_PAYMENT';
+}
+$isCancelled = $requestedStatus === 'CANCELLED';
+if ($isCancelled && !$walletPaused && in_array($payMethod, ['wallet', 'card'], true)) {
+    flash_set('error', 'برای نوبت لغوشده، پرداخت از کیف پول یا کارت به کارت ثبت نمی‌شود.');
+    $bookRedirect('/secretary/appointments?tab=new');
 }
 if (!$receiptPaused && $payMethod === 'card' && empty($_FILES['receipt']['name'])) {
     flash_set('error', 'برای کارت به کارت، فیش را بارگذاری کنید.');
@@ -200,6 +228,26 @@ if ($repeatEvery !== '') {
         $repeatCount = 12;
     }
 }
+// This count includes the selected date, and applies only to explicit manual paid entries.
+$paidScope = $repeatCount > 1 && $payMethod === 'paid' ? (string) post('paid_scope') : 'first';
+if ($paidScope === '') {
+    $paidScope = 'first';
+}
+$paidCount = 1;
+if ($paidScope === 'count') {
+    $paidDigits = strtr((string) post('paid_count'), [
+        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+    ]);
+    if (!ctype_digit($paidDigits) || (int) $paidDigits < 1 || (int) $paidDigits > $repeatCount) {
+        flash_set('error', 'تعداد جلسات پرداخت‌شده باید بین یک و تعداد کل جلسات باشد.');
+        $bookRedirect('/secretary/appointments?tab=new');
+    }
+    $paidCount = (int) $paidDigits;
+} elseif (!in_array($paidScope, ['first', 'all'], true)) {
+    flash_set('error', 'تعداد جلسات پرداخت‌شده نامعتبر است.');
+    $bookRedirect('/secretary/appointments?tab=new');
+}
 $repeatDates = appointment_repeat_dates($date, $repeatEvery, $repeatCount);
 $slotMinutes = appointment_slot_minutes();
 $occurrences = [];
@@ -240,6 +288,13 @@ foreach ($repeatDates as $index => $occurDate) {
     $occurrences[] = ['starts' => $occurStart, 'ends' => $occurEnd, 'date' => $occurDate];
 }
 
+if ($paidScope === 'all') {
+    $paidCount = count($occurrences);
+} elseif ($paidScope === 'count' && $paidCount > count($occurrences)) {
+    flash_set('error', 'تعداد جلسات قابل ثبت کمتر از تعداد جلسات پرداخت‌شده است. تعداد یا تاریخ نوبت‌ها را بررسی کنید.');
+    $bookRedirect('/secretary/appointments?tab=new');
+}
+
 $appointmentId = cuid();
 $paymentId = cuid();
 ensure_appointment_session_schema($pdo);
@@ -263,6 +318,7 @@ try {
     }
     $firstId = '';
     $confirmedIds = [];
+    $paidSessions = 0;
     $rowPaymentIds = [];
     foreach ($occurrences as $index => $occur) {
         $rowId = $index === 0 ? $appointmentId : cuid();
@@ -276,9 +332,9 @@ try {
         }
         $isFirst = $index === 0;
         if ($walletPaused) {
-            $payStatus = (!$isFirst || $payMethod === 'unpaid') ? 'PENDING' : 'PAID';
-            $payRef = !$isFirst ? 'LATER' : ($payMethod === 'paid' ? 'SECRETARY' : 'UNPAID');
-            $payNote = (!$isFirst || $payMethod === 'unpaid')
+            $payStatus = $payMethod === 'paid' && $index < $paidCount ? 'PAID' : 'PENDING';
+            $payRef = $payStatus === 'PAID' ? 'SECRETARY' : ($isFirst ? 'UNPAID' : 'LATER');
+            $payNote = $payStatus === 'PENDING'
                 ? ($isFirst ? 'پرداخت نشده' : 'پرداخت بعدی؛ تکرار نوبت')
                 : null;
         } else {
@@ -289,14 +345,28 @@ try {
                 : null;
         }
         $isPaid = $payStatus === 'PAID';
+        // Reservation status is independent of payment. Only the selected date can be final.
+        $rowStatus = $isFirst || $isCancelled ? $requestedStatus : 'PENDING_PAYMENT';
         if ($isPaid) {
+            $paidSessions++;
+        }
+        if ($rowStatus === 'CONFIRMED') {
             $confirmedIds[] = $rowId;
         }
+        if ($rowStatus === 'CANCELLED' && !$isPaid) {
+            // A cancelled, unpaid booking must not leave an outstanding payable link.
+            $payStatus = 'FAILED';
+            $payRef = 'UNPAID';
+        }
         $pdo->prepare('INSERT INTO appointments (id,doctor_id,patient_id,starts_at,ends_at,status,notes,session_mode,room_no,created_by_user_id,staff_payment_note,scheduled_hold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$rowId, $doctorId, $patientId, $occur['starts'], $occur['ends'], $isPaid ? 'CONFIRMED' : 'PENDING_PAYMENT', $notes, $sessionMode, $roomNo > 0 ? $roomNo : null, $actorId, $payNote, (int) (!$isPaid || $repeatCount > 1)]);
+            ->execute([$rowId, $doctorId, $patientId, $occur['starts'], $occur['ends'], $rowStatus, $notes, $sessionMode, !$isCancelled && $roomNo > 0 ? $roomNo : null, $actorId, $payNote, (int) ($rowStatus === 'PENDING_PAYMENT')]);
+        if ($isCancelled) {
+            $pdo->prepare("UPDATE appointments SET cancel_reason='clinic', cancelled_by_user_id=?, cancelled_at=NOW() WHERE id=?")
+                ->execute([$actorId, $rowId]);
+        }
         $pdo->prepare('INSERT INTO payments (id,appointment_id,amount,amount_usd,amount_gbp,amount_eur,fee_residence,status,ref_id,recorded_by_user_id,receipt_path) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$rowPayId, $rowId, $amount, $amountUsd, $amountGbp, $amountEur, $feeResidence, $payStatus, $payRef, $actorId, $isFirst ? $receiptPath : null]);
-        if (!$walletPaused && $isFirst && $payMethod === 'wallet') {
+        if (!$isCancelled && !$walletPaused && $isFirst && $payMethod === 'wallet') {
             wallet_debit_balance(
                 $pdo,
                 $patientId,
@@ -305,7 +375,7 @@ try {
                 $rowId,
                 'پرداخت نوبت از کیف پول، ثبت منشی'
             );
-        } elseif (!$walletPaused && (!$isFirst || $payMethod === 'later')) {
+        } elseif (!$isCancelled && !$walletPaused && (!$isFirst || $payMethod === 'later')) {
             if (!function_exists('wallet_charge_visit')) {
                 require_once __DIR__ . '/../includes/wallet.php';
             }
@@ -317,11 +387,13 @@ try {
                 'بدهی حق ویزیت؛ پرداخت بعدی'
             );
         }
-        $roomDraft['id'] = $rowId;
-        $roomDraft['starts_at'] = $occur['starts'];
-        $roomDraft['ends_at'] = $occur['ends'];
-        appointment_assert_room_choice($pdo, $roomDraft, $roomNo);
-        appointment_save_room($pdo, $user, $roomDraft, $roomNo);
+        if (!$isCancelled) {
+            $roomDraft['id'] = $rowId;
+            $roomDraft['starts_at'] = $occur['starts'];
+            $roomDraft['ends_at'] = $occur['ends'];
+            appointment_assert_room_choice($pdo, $roomDraft, $roomNo);
+            appointment_save_room($pdo, $user, $roomDraft, $roomNo);
+        }
     }
     $appointmentId = $firstId !== '' ? $firstId : $appointmentId;
     if (!function_exists('user_referral_stamp_payment')) {
@@ -336,7 +408,7 @@ try {
     $pdo->commit();
 
     // A series shares one note. Notify once, after the entire booking succeeds.
-    if ($notes !== null && ($user['role'] ?? '') === 'SECRETARY') {
+    if (!$isCancelled && $notes !== null && ($user['role'] ?? '') === 'SECRETARY') {
         try {
             require_once __DIR__ . '/../includes/staff_app.php';
             require_once __DIR__ . '/../includes/follow_up.php';
@@ -360,6 +432,11 @@ try {
         'month' => 'هر ماه',
         default => '',
     };
+    if ($isCancelled) {
+        $skipMsg = $skipped !== [] ? ' ثبت نشد: ' . implode('، ', $skipped) . '.' : '';
+        flash_set('success', to_fa_digits((string) $bookedCount) . ' نوبت به‌عنوان لغوشده ثبت شد. ' . to_fa_digits((string) $paidSessions) . ' جلسه پرداخت‌شده است.' . $skipMsg);
+        $bookRedirect('/secretary/appointments?tab=cancelled&booked=1');
+    }
     $seriesBit = $bookedCount > 1 ? ' (' . to_fa_digits((string) $bookedCount) . ' نوبت، ' . $repeatLabel . ')' : '';
     notify_role(
         $pdo,
@@ -400,14 +477,14 @@ try {
     }
 
     $payBit = $walletPaused
-        ? ($payMethod === 'paid' ? ' نوبت اول پرداخت‌شده ثبت شد.' : ' نوبت اول پرداخت‌نشده ثبت شد.')
+        ? ' ' . to_fa_digits((string) $paidSessions) . ' جلسه پرداخت‌شده و ' . to_fa_digits((string) ($bookedCount - $paidSessions)) . ' جلسه پرداخت‌نشده ثبت شد.'
         : match ($payMethod) {
             'wallet' => ' مبلغ نوبت اول از کیف پول کم شد.',
             'card' => ' پرداخت کارت به کارت نوبت اول با فیش ثبت شد.',
             default => ' حق ویزیت از کیف پول کم شد و تا تأیید فیش می‌تواند منفی بماند.',
         };
     $seriesMsg = $bookedCount > 1
-        ? ' ' . to_fa_digits((string) $bookedCount) . ' نوبت ' . $repeatLabel . ' ثبت شد. نوبت‌های بعدی تا تأیید پرداخت، رزرو موقت هستند.'
+        ? ' ' . to_fa_digits((string) $bookedCount) . ' نوبت ' . $repeatLabel . ' ثبت شد. نوبت‌های بعدی رزرو موقت هستند.'
         : '';
     $skipMsg = $skipped !== [] ? ' ثبت نشد: ' . implode('، ', $skipped) . '.' : '';
     flash_set('success', 'نوبت با موفقیت ثبت شد.' . $seriesMsg . $payBit . ($roomNo > 0 && function_exists('clinic_room_label') ? ' ' . clinic_room_label($roomNo) . ' هم روی نوبت است.' : '') . $skipMsg);
