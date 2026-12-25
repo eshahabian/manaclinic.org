@@ -37,6 +37,10 @@ if (post('action') === 'set_disabled') {
             redirect('/secretary/patients');
         }
     }
+    if ($disabled === 0) {
+        // Clicking the explicit Activate control is an intentional status change.
+        secretary_claim_unknown_patient($pdo, $userId, $actor);
+    }
     $pdo->prepare('UPDATE users SET is_disabled=? WHERE id=?')->execute([$disabled, $userId]);
     flash_set('success', $disabled
         ? 'حساب «' . (string) $patient['name'] . '» غیرفعال شد.'
@@ -166,20 +170,15 @@ $referral = user_referral_normalize((string) post('referral_source'));
 patient_fee_ensure_schema($pdo);
 $feeUpdate = $feeValues === null ? '' : ',
       custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=?';
-$actorId = trim((string) ($actor['id'] ?? ''));
-$claimOnEdit = ($actor['role'] ?? '') === 'SECRETARY' && $actorId !== '';
 try {
-    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $claimOnEdit, $actorId) {
+    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor) {
         $pdo->beginTransaction();
         try {
             // MySQL reports changed rows (not matched rows) with the site's PDO configuration.
             $update = $pdo->prepare('UPDATE users SET preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
             $update->execute([$doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
-            if ($claimOnEdit && $update->rowCount() > 0) {
-                $pdo->prepare("UPDATE users SET created_by_user_id=?, is_disabled=0
-                    WHERE id=? AND role='PATIENT' AND is_disabled=1
-                    AND (created_by_user_id IS NULL OR created_by_user_id='')")
-                    ->execute([$actorId, $userId]);
+            if ($update->rowCount() > 0) {
+                secretary_claim_unknown_patient($pdo, $userId, $actor);
             }
             if ($referral !== null) {
                 user_referral_sync_payments($pdo, $userId);

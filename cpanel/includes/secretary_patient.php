@@ -202,13 +202,43 @@ function secretary_person_name_parts(string $name): array
     ];
 }
 
+/** In the secretary directory, an unknown creator means not yet handled by staff, not a login ban. */
+function secretary_patient_has_unknown_creator(array $row): bool
+{
+    return strtoupper((string) ($row['role'] ?? '')) === 'PATIENT'
+        && (array_key_exists('created_by_name', $row) || array_key_exists('created_by_username', $row))
+        && trim((string) ($row['created_by_name'] ?? '')) === ''
+        && trim((string) ($row['created_by_username'] ?? '')) === '';
+}
+
 function secretary_patient_is_inactive(array $row): bool
 {
     if (($row['kind'] ?? '') === 'outreach' || str_starts_with((string) ($row['book_id'] ?? ''), 'outreach:')) {
         return true;
     }
 
-    return (int) ($row['is_disabled'] ?? 0) === 1;
+    return (int) ($row['is_disabled'] ?? 0) === 1 || secretary_patient_has_unknown_creator($row);
+}
+
+/** Assign an unknown creator to the authenticated secretary without overwriting a known creator. */
+function secretary_claim_unknown_patient(PDO $pdo, string $patientId, array $actor): bool
+{
+    $actorId = trim((string) ($actor['id'] ?? ''));
+    if (($actor['role'] ?? '') !== 'SECRETARY' || $actorId === '' || $patientId === '') {
+        return false;
+    }
+
+    // Match the same empty creator name/username used by user_created_by_label().
+    $stmt = $pdo->prepare("
+      UPDATE users patient
+      LEFT JOIN users creator ON creator.id = patient.created_by_user_id
+      SET patient.created_by_user_id=?, patient.is_disabled=0
+      WHERE patient.id=? AND patient.role='PATIENT'
+        AND COALESCE(TRIM(creator.name), '')=''
+        AND COALESCE(TRIM(creator.username), '')=''
+    ");
+    $stmt->execute([$actorId, $patientId]);
+    return $stmt->rowCount() > 0;
 }
 
 /**
@@ -435,19 +465,29 @@ function secretary_complete_patient_profile(PDO $pdo, string $patientId, ?array 
     if ($referral === null) {
         return 'برای فعال کردن «' . (string) $row['name'] . '» معرف را انتخاب کنید.';
     }
-    $editorId = trim((string) ($editingSecretary['id'] ?? ''));
-    $claimOnEdit = ($editingSecretary['role'] ?? '') === 'SECRETARY' && $editorId !== '';
     try {
-        user_phone_write($pdo, $phone, $patientId, function ($phone) use ($pdo, $patientId, $doctorId, $referral, $claimOnEdit, $editorId) {
-            // Evaluate the old values before assigning the profile fields or enabling the account.
-            $claimSql = $claimOnEdit ? "created_by_user_id=CASE
-                WHEN role='PATIENT' AND is_disabled=1
-                AND (created_by_user_id IS NULL OR created_by_user_id='')
-                AND NOT (phone <=> ? AND preferred_doctor_id <=> ? AND referral_source <=> ?)
-                THEN ? ELSE created_by_user_id END, " : '';
-            $claimParams = $claimOnEdit ? [$phone, $doctorId, $referral, $editorId] : [];
-            return $pdo->prepare('UPDATE users SET ' . $claimSql . 'is_disabled=0, phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?')
-                ->execute([...$claimParams, $phone, $doctorId, $referral, $patientId]);
+        user_phone_write($pdo, $phone, $patientId, function ($phone) use ($pdo, $patientId, $doctorId, $referral, $editingSecretary) {
+            if ($editingSecretary === null) {
+                // Keep the existing booking/setup flow independent of the directory edit.
+                return $pdo->prepare('UPDATE users SET is_disabled=0, phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?')
+                    ->execute([$phone, $doctorId, $referral, $patientId]);
+            }
+            $pdo->beginTransaction();
+            try {
+                $update = $pdo->prepare('UPDATE users SET phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?');
+                $update->execute([$phone, $doctorId, $referral, $patientId]);
+                if ($update->rowCount() > 0) {
+                    secretary_claim_unknown_patient($pdo, $patientId, $editingSecretary);
+                }
+                $pdo->prepare('UPDATE users SET is_disabled=0 WHERE id=?')->execute([$patientId]);
+                $pdo->commit();
+                return true;
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
         });
     } catch (RuntimeException $e) { return $e->getMessage(); }
     if (function_exists('ensure_wallet')) {
