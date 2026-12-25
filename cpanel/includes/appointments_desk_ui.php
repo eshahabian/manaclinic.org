@@ -133,18 +133,18 @@ ob_start();
 .binder-tab-unpaid.is-active { color: #b33a3a; }
 .appt-desk > .binder-tile > .binder-tabs { flex-wrap: wrap; }
 .appt-desk > .binder-tile > .binder-tabs > .binder-tab {
-  font-size: 1.05rem;
-  height: 46px;
-  padding: 8px 10px;
+  font-size: 1rem;
+  height: 44px;
+  padding: 7px 9px;
 }
 .appt-desk > .binder-tile > .binder-tabs > .binder-tab.is-active {
-  height: calc(46px + 4mm);
+  height: calc(44px + 4mm);
 }
 .appt-desk > .binder-tile > .binder-tabs > .binder-tab .binder-tab-count {
   min-width: 1.2rem;
   margin-right: .2rem;
-  padding: 0 .3rem;
-  font-size: .9rem;
+  padding: 0 .28rem;
+  font-size: .875rem;
 }
 .appt-unpaid-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; }
 .appt-unpaid-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; min-width: 0; }
