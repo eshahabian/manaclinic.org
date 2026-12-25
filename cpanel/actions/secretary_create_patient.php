@@ -80,7 +80,7 @@ if ($action === 'activate_profile') {
         flash_set('error', 'این مراجعه‌کننده از اینجا قابل فعال‌سازی نیست.');
         redirect('/secretary/patients');
     }
-    $setupError = secretary_complete_patient_profile($pdo, $userId);
+    $setupError = secretary_complete_patient_profile($pdo, $userId, $user);
     if ($setupError !== null) {
         flash_set('error', $setupError);
         redirect('/secretary/patients');

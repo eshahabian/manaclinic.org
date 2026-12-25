@@ -163,19 +163,35 @@ if ($feeValues === null && ($feeResidence !== '' || $feeAmount !== '')) {
     redirect('/secretary/patients');
 }
 $referral = user_referral_normalize((string) post('referral_source'));
-if ($referral !== null && !user_referral_save($pdo, $userId, $referral)) {
-    flash_set('error', 'معرف ذخیره نشد.');
-    redirect('/secretary/patients');
-}
-
 patient_fee_ensure_schema($pdo);
 $feeUpdate = $feeValues === null ? '' : ',
       custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=?';
+$actorId = trim((string) ($actor['id'] ?? ''));
+$claimOnEdit = ($actor['role'] ?? '') === 'SECRETARY' && $actorId !== '';
 try {
-    user_phone_write($pdo, $phone, $userId, fn ($phone) =>
-        $pdo->prepare('UPDATE users SET preferred_doctor_id=?, phone=?' . $feeUpdate . ' WHERE id=?')
-            ->execute([$doctorId, $phone, ...($feeValues ?? []), $userId])
-    );
+    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $claimOnEdit, $actorId) {
+        $pdo->beginTransaction();
+        try {
+            // MySQL reports changed rows (not matched rows) with the site's PDO configuration.
+            $update = $pdo->prepare('UPDATE users SET preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
+            $update->execute([$doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
+            if ($claimOnEdit && $update->rowCount() > 0) {
+                $pdo->prepare("UPDATE users SET created_by_user_id=?, is_disabled=0
+                    WHERE id=? AND role='PATIENT' AND is_disabled=1
+                    AND (created_by_user_id IS NULL OR created_by_user_id='')")
+                    ->execute([$actorId, $userId]);
+            }
+            if ($referral !== null) {
+                user_referral_sync_payments($pdo, $userId);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    });
 } catch (RuntimeException $e) {
     flash_set('error', $e->getMessage()); redirect('/secretary/patients');
 }

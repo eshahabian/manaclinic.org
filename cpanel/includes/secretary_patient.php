@@ -398,7 +398,7 @@ function secretary_patient_needs_setup(array $row): bool
 }
 
 /** قبل از نوبت، کاربر غیرفعال را فعال می‌کند و پروفایل ناقص را کامل می‌کند. */
-function secretary_complete_patient_profile(PDO $pdo, string $patientId): ?string
+function secretary_complete_patient_profile(PDO $pdo, string $patientId, ?array $editingSecretary = null): ?string
 {
     $stmt = $pdo->prepare('SELECT id, name, phone, is_disabled, preferred_doctor_id, referral_source, role FROM users WHERE id=? LIMIT 1');
     $stmt->execute([$patientId]);
@@ -435,11 +435,20 @@ function secretary_complete_patient_profile(PDO $pdo, string $patientId): ?strin
     if ($referral === null) {
         return 'برای فعال کردن «' . (string) $row['name'] . '» معرف را انتخاب کنید.';
     }
+    $editorId = trim((string) ($editingSecretary['id'] ?? ''));
+    $claimOnEdit = ($editingSecretary['role'] ?? '') === 'SECRETARY' && $editorId !== '';
     try {
-        user_phone_write($pdo, $phone, $patientId, fn ($phone) =>
-            $pdo->prepare('UPDATE users SET is_disabled=0, phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?')
-        ->execute([$phone, $doctorId, $referral, $patientId])
-        );
+        user_phone_write($pdo, $phone, $patientId, function ($phone) use ($pdo, $patientId, $doctorId, $referral, $claimOnEdit, $editorId) {
+            // Evaluate the old values before assigning the profile fields or enabling the account.
+            $claimSql = $claimOnEdit ? "created_by_user_id=CASE
+                WHEN role='PATIENT' AND is_disabled=1
+                AND (created_by_user_id IS NULL OR created_by_user_id='')
+                AND NOT (phone <=> ? AND preferred_doctor_id <=> ? AND referral_source <=> ?)
+                THEN ? ELSE created_by_user_id END, " : '';
+            $claimParams = $claimOnEdit ? [$phone, $doctorId, $referral, $editorId] : [];
+            return $pdo->prepare('UPDATE users SET ' . $claimSql . 'is_disabled=0, phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?')
+                ->execute([...$claimParams, $phone, $doctorId, $referral, $patientId]);
+        });
     } catch (RuntimeException $e) { return $e->getMessage(); }
     if (function_exists('ensure_wallet')) {
         require_once __DIR__ . '/wallet.php';
