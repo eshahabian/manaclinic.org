@@ -83,6 +83,21 @@ function appointment_is_open_hold(array $row): bool
 function appointment_expire_unpaid_holds(PDO $pdo): int
 {
     ensure_appointment_hold_columns($pdo);
+    // Keep an online session usable through its scheduled end; the desk already
+    // displays the elapsed start as completed. Persist only finished final reservations.
+    try {
+        $nowLocal = date('Y-m-d H:i:s');
+        $due = $pdo->prepare("SELECT 1 FROM appointments WHERE status='CONFIRMED' AND starts_at < ? AND ends_at <= ? LIMIT 1");
+        $due->execute([$nowLocal, $nowLocal]);
+        $hasDue = $due->fetchColumn();
+        $due->closeCursor();
+        if ($hasDue) {
+            $pdo->prepare("UPDATE appointments SET status='COMPLETED' WHERE status='CONFIRMED' AND starts_at < ? AND ends_at <= ?")
+                ->execute([$nowLocal, $nowLocal]);
+        }
+    } catch (Throwable $e) {
+        error_log('Appointment completion maintenance: ' . $e->getMessage());
+    }
     require_once __DIR__ . '/wallet.php';
     ensure_wallet_schema($pdo);
     $seconds = appointment_hold_seconds();
@@ -624,7 +639,7 @@ function appointment_save_room(PDO $pdo, array $actor, array $appointment, int $
  *
  * @return array{patient_name:string,starts_at:string,ends_at:string,unchanged:bool}
  */
-function appointment_reschedule(PDO $pdo, array $actor, string $appointmentId, int $hour, int $minute): array
+function appointment_reschedule(PDO $pdo, array $actor, string $appointmentId, int $hour, int $minute, string $date = ''): array
 {
     if (!function_exists('appointment_booking_hours')) {
         require_once __DIR__ . '/availability.php';
@@ -653,7 +668,12 @@ function appointment_reschedule(PDO $pdo, array $actor, string $appointmentId, i
     if ($oldTs <= 0) {
         throw new RuntimeException('زمان فعلی نوبت نامعتبر است.');
     }
-    $date = date('Y-m-d', $oldTs);
+    $date = trim($date);
+    if ($date === '') {
+        $date = date('Y-m-d', $oldTs);
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))) {
+        throw new RuntimeException('تاریخ نوبت معتبر نیست.');
+    }
     $startsAt = $date . ' ' . sprintf('%02d:%02d:00', $hour, $minute);
     $endsAt = date('Y-m-d H:i:s', (strtotime($startsAt) ?: 0) + (appointment_slot_minutes() * 60));
     $patientName = (string) ($row['patient_name'] ?? 'مراجعه‌کننده');
