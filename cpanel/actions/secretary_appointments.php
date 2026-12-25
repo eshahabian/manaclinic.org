@@ -11,6 +11,87 @@ csrf_verify();
 $action = post('reject_request') === '1' ? 'reject_booking' : post('action');
 $next = safe_next_path(post('next')) ?? '/secretary/appointments';
 
+if ($action === 'set_cancelled_status') {
+    $appointmentId = trim((string) post('appointment_id'));
+    $requested = trim((string) post('appointment_status'));
+    try {
+        if ($appointmentId === '' || !in_array($requested, ['CANCELLED', 'PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'], true)) {
+            throw new RuntimeException('وضعیت نوبت نامعتبر است.');
+        }
+        require_once __DIR__ . '/../includes/availability.php';
+        ensure_appointment_session_schema($pdo);
+        appointment_ensure_room_schema($pdo);
+
+        $stmt = $pdo->prepare('SELECT doctor_id FROM appointments WHERE id=? LIMIT 1');
+        $stmt->execute([$appointmentId]);
+        $doctorId = (string) $stmt->fetchColumn();
+        $stmt->closeCursor();
+        if ($doctorId === '') {
+            throw new RuntimeException('نوبت یافت نشد.');
+        }
+        $pdo->beginTransaction();
+        // Same doctor lock as the new-appointment workflow prevents double booking.
+        $lock = $pdo->prepare('SELECT id FROM doctor_profiles WHERE id=? FOR UPDATE');
+        $lock->execute([$doctorId]);
+        $doctorExists = $lock->fetchColumn();
+        $lock->closeCursor();
+        if (!$doctorExists) {
+            throw new RuntimeException('درمانگر نوبت یافت نشد.');
+        }
+        $stmt = $pdo->prepare('SELECT * FROM appointments WHERE id=? LIMIT 1 FOR UPDATE');
+        $stmt->execute([$appointmentId]);
+        $row = $stmt->fetch();
+        $stmt->closeCursor();
+        if (!$row || ($row['status'] ?? '') !== 'CANCELLED' || (string) $row['doctor_id'] !== $doctorId) {
+            throw new RuntimeException('این نوبت دیگر لغوشده نیست. صفحه را تازه‌سازی کنید.');
+        }
+        $target = $requested;
+        if ($requested !== 'CANCELLED') {
+            $start = strtotime((string) ($row['starts_at'] ?? '')) ?: 0;
+            $end = strtotime((string) ($row['ends_at'] ?? '')) ?: 0;
+            $now = time();
+            if ($start <= 0 || $end <= $start) {
+                throw new RuntimeException('تاریخ یا ساعت نوبت معتبر نیست.');
+            }
+            if ($requested === 'PENDING_PAYMENT' && $start <= $now) {
+                throw new RuntimeException('نوبت گذشته نمی‌تواند رزرو موقت باشد.');
+            }
+            if ($requested === 'COMPLETED' && $end > $now) {
+                throw new RuntimeException('زمان پایان جلسه هنوز نرسیده است.');
+            }
+            if ($requested === 'CONFIRMED' && $end <= $now) {
+                $target = 'COMPLETED';
+            }
+            if (appointment_has_overlap($pdo, $doctorId, (string) $row['starts_at'], (string) $row['ends_at'], $appointmentId)) {
+                throw new RuntimeException('این ساعت برای درمانگر با نوبت دیگری تداخل دارد.');
+            }
+            if ($start > $now && function_exists('therapist_date_is_closed') && therapist_date_is_closed($pdo, $doctorId, substr((string) $row['starts_at'], 0, 10))) {
+                throw new RuntimeException('درمانگر در تاریخ این نوبت حضور ندارد.');
+            }
+            // Cancelled rows normally have no room. If a legacy row retained one,
+            // ensure that restoring it cannot take another patient's room.
+            $roomNo = (int) ($row['room_no'] ?? 0);
+            if ($end > $now && $roomNo > 0) {
+                appointment_assert_room_choice($pdo, $row, $roomNo);
+                appointment_save_room($pdo, $user, $row, $roomNo);
+            }
+            $pdo->prepare("UPDATE appointments SET status=?, scheduled_hold=? WHERE id=? AND status='CANCELLED'")
+                ->execute([$target, (int) ($target === 'PENDING_PAYMENT'), $appointmentId]);
+        }
+        $pdo->commit();
+        if ($requested !== 'CANCELLED' && function_exists('staff_log_action')) {
+            staff_log_action($pdo, (string) ($user['id'] ?? ''), 'appointment_status_change', 'appointment', $appointmentId, 'CANCELLED -> ' . $target);
+        }
+        flash_set('success', 'وضعیت نوبت ذخیره شد.');
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        flash_set('error', $e->getMessage());
+    }
+    redirect($next);
+}
+
 if ($action === 'set_session_mode') {
     $appointmentId = trim((string) post('appointment_id'));
     $mode = appointment_normalize_session_mode(post('session_mode'));
@@ -19,13 +100,18 @@ if ($action === 'set_session_mode') {
         flash_set('error', 'نوبت مشخص نیست.');
         redirect($next);
     }
-    $stmt = $pdo->prepare('UPDATE appointments SET session_mode=? WHERE id=?');
+    $stmt = $pdo->prepare("UPDATE appointments SET session_mode=? WHERE id=? AND status<>'CANCELLED'");
     $stmt->execute([$mode, $appointmentId]);
     if ($stmt->rowCount() < 1) {
         // ممکن است مقدار قبلی همان باشد
-        $check = $pdo->prepare('SELECT id FROM appointments WHERE id=? LIMIT 1');
+        $check = $pdo->prepare('SELECT status FROM appointments WHERE id=? LIMIT 1');
         $check->execute([$appointmentId]);
-        if (!$check->fetch()) {
+        $currentStatus = $check->fetchColumn();
+        if ($currentStatus === 'CANCELLED') {
+            flash_set('error', 'در نوبت لغوشده فقط وضعیت نوبت قابل تغییر است.');
+            redirect($next);
+        }
+        if (!$currentStatus) {
             flash_set('error', 'نوبت یافت نشد.');
             redirect($next);
         }
@@ -252,6 +338,9 @@ if ($action === 'set_room') {
         $row = $stmt->fetch();
         if (!$row) {
             throw new RuntimeException('نوبت یافت نشد.');
+        }
+        if (($row['status'] ?? '') === 'CANCELLED') {
+            throw new RuntimeException('در نوبت لغوشده فقط وضعیت نوبت قابل تغییر است.');
         }
         $roomNo = appointment_parse_room_choice((string) post('room_no'));
         $roomNo = appointment_assert_room_choice($pdo, $row, $roomNo);
