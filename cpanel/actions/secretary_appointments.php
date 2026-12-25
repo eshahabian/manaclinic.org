@@ -79,6 +79,21 @@ if ($action === 'set_cancelled_status') {
                 ->execute([$target, (int) ($target === 'PENDING_PAYMENT'), $appointmentId]);
         }
         $pdo->commit();
+        // Follow the same status grouping as the appointment desk after a successful change.
+        $destinationTab = match ($target) {
+            'PENDING_PAYMENT' => 'reservations',
+            'CONFIRMED' => strtotime((string) $row['starts_at']) < time() ? 'done' : 'upcoming',
+            'COMPLETED' => 'done',
+            default => 'cancelled',
+        };
+        $nextParts = explode('#', $next, 2);
+        $nextPath = $nextParts[0];
+        if (preg_match('/[?&]tab=/', $nextPath)) {
+            $nextPath = preg_replace('/([?&]tab=)[^&]*/', '${1}' . $destinationTab, $nextPath) ?? $nextPath;
+        } else {
+            $nextPath .= (str_contains($nextPath, '?') ? '&' : '?') . 'tab=' . $destinationTab;
+        }
+        $next = $nextPath . (isset($nextParts[1]) ? '#' . $nextParts[1] : '');
         if ($requested !== 'CANCELLED' && function_exists('staff_log_action')) {
             staff_log_action($pdo, (string) ($user['id'] ?? ''), 'appointment_status_change', 'appointment', $appointmentId, 'CANCELLED -> ' . $target);
         }
@@ -207,6 +222,9 @@ if ($action === 'save_reservation_details') {
             throw new RuntimeException('این نوبت دیگر قابل ویرایش از این کارت نیست.');
         }
 
+        if (post('reserve_status') === 'cancelled') {
+            throw new RuntimeException('برای لغو نوبت، سمت کنسلی را مشخص و ذخیره کنید.');
+        }
         $hourRaw = post('hour');
         $minuteRaw = post('minute');
         $dayRaw = trim((string) post('appointment_day'));
@@ -489,6 +507,7 @@ if ($action === 'cancel_patient') {
     $note = post('note');
     try {
         $result = secretary_mark_patient_cancelled($pdo, $appointmentId, $user, $note, (string) post('cancel_side'));
+        $next = preg_replace('/([?&]tab=)[^&#]*/', '${1}cancelled', $next) ?? $next;
         if (!str_contains($next, 'tab=')) {
             $next .= (str_contains($next, '?') ? '&' : '?') . 'tab=cancelled';
         }
