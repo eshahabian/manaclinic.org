@@ -43,6 +43,7 @@ $upcoming = [];
 $reservations = [];
 $done = [];
 $cancelled = [];
+$unpaid = [];
 $now = time();
 foreach ($rows as $row) {
     $status = (string) ($row['status'] ?? '');
@@ -56,22 +57,27 @@ foreach ($rows as $row) {
     } else {
         $upcoming[] = $row;
     }
+    if (in_array($status, ['CONFIRMED', 'COMPLETED'], true) && (string) ($row['pay_status'] ?? '') !== 'PAID') {
+        $unpaid[] = $row;
+    }
 }
 usort($reservations, static fn(array $a, array $b): int => strcmp((string) ($a['starts_at'] ?? ''), (string) ($b['starts_at'] ?? '')));
 usort($upcoming, static fn(array $a, array $b): int => strcmp((string) $a['starts_at'], (string) $b['starts_at']));
 usort($done, static fn(array $a, array $b): int => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
 usort($cancelled, static fn(array $a, array $b): int => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
+usort($unpaid, static fn(array $a, array $b): int => strcmp((string) ($a['starts_at'] ?? ''), (string) ($b['starts_at'] ?? '')));
 
 $reservationsFiltered = appointment_list_apply_search($reservations, $searchQ, $searchDay);
 $upcomingFiltered = appointment_list_apply_search($upcoming, $searchQ, $searchDay);
 $doneFiltered = appointment_list_apply_search($done, $searchQ, $searchDay);
 $cancelledFiltered = appointment_list_apply_search($cancelled, $searchQ, $searchDay);
+$unpaidFiltered = appointment_list_apply_search($unpaid, $searchQ, $searchDay);
 
 $tabParam = trim((string) ($_GET['tab'] ?? ''));
 if ($tabParam === 'reserved') {
     $tabParam = 'reservations';
 }
-$binderInitial = in_array($tabParam, ['new', 'reservations', 'upcoming', 'done', 'cancelled'], true) ? $tabParam : 'upcoming';
+$binderInitial = in_array($tabParam, ['new', 'reservations', 'upcoming', 'unpaid', 'done', 'cancelled'], true) ? $tabParam : 'upcoming';
 
 $doctors = secretary_active_doctors($pdo);
 $weekDoctorId = trim((string) ($_GET['doctor_id'] ?? ''));
@@ -122,6 +128,31 @@ ob_start();
   </div>
 <?php endif; ?>
 
+<style>
+.binder-tab-unpaid { background-color: #f3c4c4; color: #6a1f1f; }
+.binder-tab-unpaid.is-active { color: #b33a3a; }
+.appt-desk > .binder-tile > .binder-tabs { flex-wrap: wrap; }
+.appt-desk > .binder-tile > .binder-tabs > .binder-tab {
+  font-size: 1.05rem;
+  height: 46px;
+  padding: 8px 10px;
+}
+.appt-desk > .binder-tile > .binder-tabs > .binder-tab.is-active {
+  height: calc(46px + 4mm);
+}
+.appt-desk > .binder-tile > .binder-tabs > .binder-tab .binder-tab-count {
+  min-width: 1.2rem;
+  margin-right: .2rem;
+  padding: 0 .3rem;
+  font-size: .9rem;
+}
+.appt-unpaid-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; }
+.appt-unpaid-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; min-width: 0; }
+.appt-unpaid-row form { margin: 0; }
+@media (max-width: 767px) {
+  .appt-desk > .binder-tile > .binder-tabs { flex-wrap: wrap; }
+}
+</style>
 <div class="binder-tile" data-binder-tabs data-binder-hash="0" data-binder-initial="<?= e($binderInitial) ?>" data-binder-tone="<?= e($binderInitial) ?>" data-room-choices="<?= e(secretary_room_choices_json()) ?>" style="margin-top:1.5rem">
   <div class="binder-tabs" role="tablist" aria-label="دسته‌بندی نوبت‌ها">
     <button type="button" class="binder-tab binder-tab-new<?= $binderInitial === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" data-binder-tone="new" aria-selected="<?= $binderInitial === 'new' ? 'true' : 'false' ?>">
@@ -143,6 +174,9 @@ ob_start();
       نوبت‌های لغو شده <span class="binder-tab-count"><?= count($cancelledFiltered) ?></span>
       <?= in_array(true, array_column($cancelledFiltered, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?>
     </button>
+    <button type="button" class="binder-tab binder-tab-unpaid<?= $binderInitial === 'unpaid' ? ' is-active' : '' ?>" role="tab" data-binder-tab="unpaid" data-binder-tone="unpaid" aria-selected="<?= $binderInitial === 'unpaid' ? 'true' : 'false' ?>">
+      نوبت‌های پرداخت‌نشده <span class="binder-tab-count"><?= count($filterActive ? $unpaidFiltered : $unpaid) ?></span>
+    </button>
   </div>
   <div class="binder-body">
     <section class="binder-panel<?= $binderInitial === 'new' ? ' is-active' : '' ?>" data-binder-panel="new" role="tabpanel"<?= $binderInitial === 'new' ? '' : ' hidden' ?>>
@@ -158,7 +192,11 @@ ob_start();
         $holdNext = $appointmentsDeskNext . (str_contains($appointmentsDeskNext, '?') ? '&' : '?') . 'tab=reservations';
         $savedDeskNext = $appointmentsDeskNext;
         $appointmentsDeskNext = $holdNext;
+        $appointmentReservationView = true;
+        $appointmentCardScope = 'reserve-';
         require __DIR__ . '/secretary_appointment_cards.php';
+        $appointmentReservationView = false;
+        unset($appointmentCardScope);
         $appointmentsDeskNext = $savedDeskNext;
       ?>
     </section>
@@ -193,13 +231,71 @@ ob_start();
       <?php if ($upcomingFiltered === []): ?>
         <p class="muted binder-empty">نوبت قطعی برای آینده پیدا نشد.</p>
       <?php else: ?>
-        <?php $appointmentSingleEdit = true; $appointmentCardScope = 'upcoming-'; ?>
+        <?php
+          $appointmentReservationView = true;
+          $appointmentCardScope = 'upcoming-';
+          $appointmentStayTab = 'upcoming';
+          $appointmentEmpty = 'نوبت قطعی برای آینده پیدا نشد.';
+        ?>
         <?php foreach (group_appointments_by_jalali_month($upcomingFiltered, false)['months'] as $month): ?>
           <?php if ($month['items'] === []) { continue; } ?>
           <h2 class="binder-sub"><?= e($month['label']) ?></h2>
           <?php $appointmentList = $month['items']; require __DIR__ . '/secretary_appointment_cards.php'; ?>
         <?php endforeach; ?>
-        <?php $appointmentSingleEdit = false; unset($appointmentCardScope); ?>
+        <?php
+          $appointmentReservationView = false;
+          unset($appointmentCardScope, $appointmentStayTab);
+        ?>
+      <?php endif; ?>
+    </section>
+    <section class="binder-panel<?= $binderInitial === 'unpaid' ? ' is-active' : '' ?>" data-binder-panel="unpaid" role="tabpanel"<?= $binderInitial === 'unpaid' ? '' : ' hidden' ?>>
+      <p class="muted" style="margin:0 0 .85rem;font-size:.9rem">نوبت‌های رزرو نهایی یا انجام‌شده که هنوز پرداخت نشده‌اند.</p>
+      <?= appointment_search_form_html($deskAction, 'unpaid', $searchQ, $searchDay, $searchJalali, $filterActive, 'un', 'نام مراجعه‌کننده یا درمانگر…', appointment_search_name_choices($unpaid)) ?>
+      <?php if ($filterActive): ?>
+        <p class="muted" style="margin:0 0 .85rem;font-size:.85rem">
+          نتیجه: <?= e($filterHint) ?> — <?= to_fa_digits((string) count($unpaidFiltered)) ?> نوبت
+        </p>
+      <?php endif; ?>
+      <?php if ($unpaidFiltered === []): ?>
+        <p class="muted binder-empty"><?= $filterActive ? 'با این جستجو نوبت پرداخت‌نشده‌ای پیدا نشد.' : 'نوبت پرداخت‌نشده‌ای نیست.' ?></p>
+      <?php else: ?>
+        <?php
+          $unpaidNext = $appointmentsDeskNext . (str_contains($appointmentsDeskNext, '?') ? '&' : '?') . 'tab=unpaid';
+        ?>
+        <div class="stack">
+          <?php foreach ($unpaidFiltered as $unpaidRow): ?>
+            <?php
+              $unpaidStatus = appointment_row_status_label($unpaidRow);
+              if (function_exists('appointment_is_done') && appointment_is_done($unpaidRow) && in_array($unpaidStatus, ['رزرو شده', 'رزرو نهایی'], true)) {
+                  $unpaidStatus = 'انجام شده';
+              } elseif ($unpaidStatus === 'رزرو شده') {
+                  $unpaidStatus = 'رزرو نهایی';
+              }
+              $unpaidPay = function_exists('appointment_reservation_payment_label')
+                  ? appointment_reservation_payment_label($unpaidRow)
+                  : 'پرداخت نشده';
+              if ($unpaidPay === '' || $unpaidPay === 'در انتظار') {
+                  $unpaidPay = 'پرداخت نشده';
+              }
+            ?>
+            <div class="panel appt-unpaid-row">
+              <div class="appt-unpaid-summary">
+                <strong><?= e((string) ($unpaidRow['patient_name'] ?? '')) ?></strong>
+                <span class="muted"><?= e((string) ($unpaidRow['doctor_name'] ?? '')) ?></span>
+                <span><?= e(format_fa_datetime((string) ($unpaidRow['starts_at'] ?? ''))) ?></span>
+                <span class="badge"><?= e($unpaidStatus) ?></span>
+                <span class="badge"><?= e($unpaidPay) ?></span>
+              </div>
+              <form method="post" action="<?= e(url('/secretary/appointments')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="mark_unpaid_paid">
+                <input type="hidden" name="appointment_id" value="<?= e((string) ($unpaidRow['id'] ?? '')) ?>">
+                <input type="hidden" name="next" value="<?= e($unpaidNext) ?>">
+                <button type="submit" class="btn btn-primary btn-sm">پرداخت شد</button>
+              </form>
+            </div>
+          <?php endforeach; ?>
+        </div>
       <?php endif; ?>
     </section>
     <section class="binder-panel<?= $binderInitial === 'done' ? ' is-active' : '' ?>" data-binder-panel="done" role="tabpanel"<?= $binderInitial === 'done' ? '' : ' hidden' ?>>
@@ -238,7 +334,7 @@ ob_start();
 <?php
 $appointmentsDeskHtml = ob_get_clean();
 $appointmentsDeskScripts = '<script src="' . e(url('/assets/js/binder-tabs.js')) . '?v=20260920a"></script>'
-    . appointment_search_datepicker_script(['rs', 'up', 'dn', 'cn'])
+    . appointment_search_datepicker_script(['rs', 'up', 'un', 'dn', 'cn'])
     . ($secretaryBookScripts ?? '')
     . '<script>
 (function(){
