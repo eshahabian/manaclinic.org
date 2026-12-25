@@ -48,11 +48,17 @@ $now = time();
 foreach ($rows as $row) {
     $status = (string) ($row['status'] ?? '');
     $start = strtotime((string) ($row['starts_at'] ?? '')) ?: 0;
+    if ($status === 'CONFIRMED' && $start > 0 && $start < $now) {
+        // Desk status follows the appointment time; the database is finalized
+        // after the session ends so the online call is not interrupted.
+        $status = 'COMPLETED';
+        $row['status'] = $status;
+    }
     if ($status === 'CANCELLED') {
         $cancelled[] = $row;
-    } elseif (in_array($status, ['PENDING_APPROVAL', 'PENDING_PAYMENT'], true) && $start >= $now) {
+    } elseif (in_array($status, ['PENDING_APPROVAL', 'PENDING_PAYMENT'], true)) {
         $reservations[] = $row;
-    } elseif ($status === 'COMPLETED' || $start < $now) {
+    } elseif ($status === 'COMPLETED') {
         $done[] = $row;
     } else {
         $upcoming[] = $row;
@@ -325,7 +331,9 @@ ob_start();
       <?php
         $appointmentList = $cancelledFiltered;
         $appointmentEmpty = $filterActive ? 'با این جستجو نوبت لغوشده‌ای پیدا نشد.' : 'نوبت لغوشده‌ای نیست.';
+        $appointmentCancelledView = true;
         require __DIR__ . '/secretary_appointment_cards.php';
+        $appointmentCancelledView = false;
       ?>
     </section>
   </div>
