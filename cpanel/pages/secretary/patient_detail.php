@@ -97,7 +97,6 @@ ob_start();
         'role' => $patient['created_by_role'] ?? '',
     ], 'نامشخص (قبل از ثبت این قابلیت یا ثبت‌نام شخصی)')) ?></div>
   </div>
-  <div class="muted" style="font-size:.85rem">نام کاربری: <span dir="ltr"><?= e((string) $patient['username']) ?></span></div>
   <form method="post" action="<?= e(url('/secretary/patients/' . $id . '/referral')) ?>" class="form-stack" style="margin:0">
     <?= csrf_field() ?>
     <div>

@@ -75,7 +75,6 @@ foreach ($accountUsers as $row) {
     $brief = $patientAppts[$pid] ?? ['next' => '', 'last' => '', 'upcoming' => to_fa_digits('0')];
     $patientMore[$pid] = [
         'name' => (string) ($row['name'] ?? ''),
-        'username' => (string) ($row['username'] ?? ''),
         'phone' => trim((string) ($row['phone'] ?? '')),
         'doctor' => (string) ($doctorNameById[$docId] ?? ''),
         'referral' => user_referral_label((string) ($row['referral_source'] ?? '')),
@@ -203,7 +202,6 @@ ob_start();
     <thead>
       <tr>
         <th>نام</th>
-        <th>نام کاربری</th>
         <th>درمانگر</th>
         <th>معرف</th>
         <th>موبایل</th>
@@ -245,10 +243,14 @@ ob_start();
               <?php if ($isUser): ?>
                 <button type="button" class="patient-more-btn" data-patient-open="<?= e($uid) ?>" aria-label="توضیحات بیشتر درباره <?= e((string) $u['name']) ?>">⋯</button>
               <?php endif; ?>
-              <span><?= e((string) $u['name']) ?></span>
+              <?php if ($isUser && $isPatient && (string) ($user['role'] ?? '') === 'SECRETARY'): ?>
+                <input class="input patient-name-input" type="text" name="patient_name" form="<?= e($formId) ?>" dir="rtl" value="<?= e($accountName) ?>" required minlength="2" maxlength="191" aria-label="نام و نام خانوادگی مراجعه‌کننده">
+              <?php else: ?>
+                <span><?= e((string) $u['name']) ?></span>
+                <?php if (!$isUser): ?><span class="muted patient-no-account">بدون حساب</span><?php endif; ?>
+              <?php endif; ?>
             </div>
           </td>
-          <td dir="ltr"><?= $isUser ? e((string) $u['username']) : '<span class="muted">بدون حساب</span>' ?></td>
           <?php if ($isUser): ?>
           <td>
             <select class="input" name="preferred_doctor_id" form="<?= e($formId) ?>" required aria-label="درمانگر" style="<?= e($compact) ?>">
@@ -342,7 +344,6 @@ ob_start();
       <button type="button" class="patient-more-close" data-patient-more-close aria-label="بستن">×</button>
     </div>
     <dl class="patient-more-facts">
-      <div><dt>نام کاربری</dt><dd id="patient-more-username" dir="ltr"></dd></div>
       <div><dt>موبایل</dt><dd id="patient-more-phone" dir="ltr"></dd></div>
       <div><dt>درمانگر</dt><dd id="patient-more-doctor"></dd></div>
       <div><dt>معرف</dt><dd id="patient-more-referral"></dd></div>
@@ -612,6 +613,41 @@ $pageScripts = '
       row.setAttribute("data-fee", residence.value || "default");
       applyAccountFilter();
     });
+
+    var nameField = row.querySelector("input[name=patient_name]");
+    if (nameField && nameField.form) {
+      var form = nameField.form;
+      var save = form.querySelector("button[type=submit]");
+      var otherFields = [doctorSelect, row.querySelector("select[name=referral_source]"), row.querySelector("input[name=phone]"), residence, amount].filter(Boolean);
+      function fieldValue(field) {
+        var value = String(field.value || "").trim();
+        if (field.name === "fee_amount") {
+          value = faToEn(value).replace(/([0-9])[,٬](?=[0-9]{3}(?:[,٬.]|$))/g, "$1");
+        }
+        return value;
+      }
+      var originalValues = otherFields.map(fieldValue);
+      var originalName = nameField.value.trim();
+      if (save) {
+        save.addEventListener("click", function(event) {
+          // A name-only correction must work even when an older profile has missing fields.
+          var onlyNameChanged = nameField.value.trim() !== originalName &&
+            otherFields.every(function(field, index) { return fieldValue(field) === originalValues[index]; });
+          if (!onlyNameChanged) return;
+          event.preventDefault();
+          if (!nameField.checkValidity()) return;
+          var action = form.querySelector("input[name=action]");
+          if (!action) {
+            action = document.createElement("input");
+            action.type = "hidden";
+            action.name = "action";
+            form.appendChild(action);
+          }
+          action.value = "rename_patient";
+          form.submit();
+        });
+      }
+    }
   });
 })();
 </script>
@@ -642,7 +678,6 @@ $pageScripts = '
     var row = more[id];
     if (!row) return;
     show("patient-more-title", row.name, "مراجعه‌کننده");
-    show("patient-more-username", row.username, "—");
     show("patient-more-phone", row.phone, "ثبت نشده");
     show("patient-more-doctor", row.doctor, "انتخاب نشده");
     show("patient-more-referral", row.referral, "انتخاب نشده");
@@ -897,6 +932,8 @@ $pageHead = ($pageHead ?? '') . '<style>
 .sec-state-btn.is-on{background:#1a5c4a;color:#fff;cursor:default}
 .sec-state-btn.is-on.is-inactive{background:#8b9390;color:#fff}
 .patient-name-cell{display:flex;align-items:center;justify-content:flex-start;gap:.35rem}
+.patient-name-input{min-width:10rem;width:100%;padding:.35rem .5rem;font-size:.85rem}
+.patient-no-account{font-size:.75rem;white-space:nowrap}
 .patient-more-btn{border:0;background:transparent;color:#3d5560;font-size:1.25rem;line-height:1;padding:.1rem .35rem;border-radius:.45rem;cursor:pointer;letter-spacing:.08em}
 .patient-more-btn:hover,.patient-more-btn:focus-visible{background:rgba(26,92,74,.1);outline:none}
 body.patient-more-locked{overflow:hidden}

@@ -131,12 +131,56 @@ if (post('action') === 'send_patient_sms') {
 }
 
 $userId = trim((string) post('user_id'));
+$patientName = null;
+if (array_key_exists('patient_name', $_POST)) {
+    if (($actor['role'] ?? '') !== 'SECRETARY' || !is_string($_POST['patient_name'])) {
+        flash_set('error', 'ویرایش نام مراجعه‌کننده از این حساب مجاز نیست.');
+        redirect('/secretary/patients');
+    }
+    $patientName = trim($_POST['patient_name']);
+    if (mb_strlen($patientName) < 2 || mb_strlen($patientName) > 191 || preg_match('/[\x00-\x1F\x7F]/u', $patientName)) {
+        flash_set('error', 'نام و نام خانوادگی معتبر، بین ۲ تا ۱۹۱ نویسه وارد کنید.');
+        redirect('/secretary/patients');
+    }
+}
+
+if (post('action') === 'rename_patient') {
+    if ($patientName === null || $userId === '') {
+        flash_set('error', 'نام مراجعه‌کننده را وارد کنید.');
+        redirect('/secretary/patients');
+    }
+    // Name-only corrections must not require unrelated profile fields or touch payment information.
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT id FROM users WHERE id=? AND role='PATIENT' LIMIT 1 FOR UPDATE");
+        $stmt->execute([$userId]);
+        if (!$stmt->fetch()) {
+            $pdo->rollBack();
+            flash_set('error', 'این مراجعه‌کننده از اینجا قابل ویرایش نیست.');
+            redirect('/secretary/patients');
+        }
+        $update = $pdo->prepare("UPDATE users SET name=? WHERE id=? AND role='PATIENT'");
+        $update->execute([$patientName, $userId]);
+        if ($update->rowCount() > 0) {
+            secretary_claim_unknown_patient($pdo, $userId, $actor);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+    flash_set('success', 'نام مراجعه‌کننده ذخیره شد.');
+    redirect('/secretary/patients');
+}
+
 $doctorId = trim((string) post('preferred_doctor_id'));
 $phone = normalize_phone((string) post('phone'));
 $allowed = false;
 foreach (secretary_bookable_patients($pdo) as $row) {
     if ((string) ($row['id'] ?? '') === $userId) {
-        $allowed = true;
+        $allowed = $patientName === null || ($row['role'] ?? '') === 'PATIENT';
         break;
     }
 }
@@ -171,12 +215,12 @@ patient_fee_ensure_schema($pdo);
 $feeUpdate = $feeValues === null ? '' : ',
       custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=?';
 try {
-    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor) {
+    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor, $patientName) {
         $pdo->beginTransaction();
         try {
             // MySQL reports changed rows (not matched rows) with the site's PDO configuration.
-            $update = $pdo->prepare('UPDATE users SET preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
-            $update->execute([$doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
+            $update = $pdo->prepare('UPDATE users SET name=COALESCE(?, name), preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
+            $update->execute([$patientName, $doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
             if ($update->rowCount() > 0) {
                 secretary_claim_unknown_patient($pdo, $userId, $actor);
             }
