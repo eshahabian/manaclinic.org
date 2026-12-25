@@ -212,10 +212,8 @@ if (!function_exists('appointment_reservation_room_label')) {
                 <span class="badge appt-reserve-value"><?= e($payLabel) ?></span>
                 <div class="appt-reserve-control">
                   <select class="input" name="reserve_pay" aria-label="وضعیت پرداخت">
-                    <option value="unpaid"<?= $payKey === 'unpaid' ? ' selected' : '' ?>>پرداخت نشده</option>
                     <option value="paid"<?= $payKey === 'paid' ? ' selected' : '' ?>>پرداخت شده</option>
-                    <option value="receipt"<?= $payKey === 'receipt' ? ' selected' : '' ?>>فیش ارسال شد</option>
-                    <option value="failed"<?= $payKey === 'failed' ? ' selected' : '' ?>>ناموفق</option>
+                    <option value="unpaid"<?= $payKey !== 'paid' ? ' selected' : '' ?>>پرداخت نشده</option>
                   </select>
                 </div>
               </div>
