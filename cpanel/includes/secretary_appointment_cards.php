@@ -39,7 +39,7 @@ if (!function_exists('appointment_reservation_status_key')) {
         $label = appointment_row_status_label($row);
         return match ($label) {
             'رزرو موقت' => 'temp',
-            'رزرو شده' => 'reserved',
+            'رزرو شده', 'رزرو نهایی' => 'reserved',
             'ارسال درخواست' => 'request',
             default => 'review',
         };
@@ -201,11 +201,10 @@ if (!function_exists('appointment_reservation_room_label')) {
               <div class="appt-reserve-fact appt-reserve-meta-fact" data-edit="status">
                 <span class="badge appt-reserve-value"><?= e($displayStatus) ?></span>
                 <div class="appt-reserve-control">
-                  <select class="input" name="reserve_status" aria-label="وضعیت نوبت">
-                    <option value="temp"<?= $statusKey === 'temp' ? ' selected' : '' ?>>رزرو موقت</option>
-                    <option value="review"<?= $statusKey === 'review' ? ' selected' : '' ?>>در حال بررسی</option>
-                    <option value="request"<?= $statusKey === 'request' ? ' selected' : '' ?>>ارسال درخواست</option>
-                    <option value="reserved"<?= $statusKey === 'reserved' ? ' selected' : '' ?>>رزرو شده</option>
+                  <select class="input" name="reserve_status" aria-label="وضعیت نوبت" data-existing-status="<?= e($statusKey) ?>">
+                    <option value="temp"<?= $statusKey !== 'reserved' ? ' selected' : '' ?>>رزرو موقت</option>
+                    <option value="reserved"<?= $statusKey === 'reserved' ? ' selected' : '' ?>>رزرو نهایی</option>
+                    <option value="cancelled"<?= !$canCancelReserve ? ' disabled' : '' ?>>لغو نوبت</option>
                   </select>
                 </div>
               </div>
@@ -471,13 +470,41 @@ if (function_exists('secretary_room_picker_script')) {
     var cancelForm = card.querySelector('.appt-reserve-cancel-post');
     var cancelSide = card.querySelector('.appt-reserve-cancel-fields select[name="cancel_side"]');
     var cancelNote = card.querySelector('[data-reserve-cancel-note]');
+    var statusSelect = form ? form.querySelector('select[name="reserve_status"]') : null;
+    var statusChanged = false;
     if (!form || !editBtn || !cancelBtn) return;
+    if (statusSelect) {
+      statusSelect.addEventListener('change', function () {
+        statusChanged = true;
+        if (statusSelect.value === 'cancelled' && cancelForm) {
+          if (cancelSide) cancelSide.disabled = false;
+          if (cancelNote) cancelNote.disabled = false;
+        } else if (!card.classList.contains('is-cancelling')) {
+          if (cancelSide) cancelSide.disabled = true;
+          if (cancelNote) cancelNote.disabled = true;
+        }
+      });
+    }
     editBtn.addEventListener('click', function () {
       if (!card.classList.contains('is-editing')) {
         card.classList.add('is-editing');
         editBtn.textContent = 'ذخیره';
         if (note) note.disabled = false;
+        var statusFact = card.querySelector('.appt-reserve-fact[data-edit="status"]');
+        if (statusFact) statusFact.classList.add('is-open');
         return;
+      }
+      if (statusSelect && statusSelect.value === 'cancelled') {
+        if (!cancelForm) return;
+        if (cancelSide) cancelSide.disabled = false;
+        if (cancelNote) cancelNote.disabled = false;
+        if (cancelForm.reportValidity()) cancelForm.requestSubmit();
+        return;
+      }
+      // The old request/review states are displayed under the temporary choice;
+      // preserve the underlying status if the secretary edited other fields only.
+      if (statusSelect && !statusChanged && ['review', 'request'].includes(statusSelect.dataset.existingStatus)) {
+        statusSelect.disabled = true;
       }
       form.submit();
     });
