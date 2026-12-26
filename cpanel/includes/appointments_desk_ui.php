@@ -106,7 +106,7 @@ if ($weekDoctorId === '' || !isset($doctorIds[$weekDoctorId])) {
 if ($weekDoctorId !== '') {
     $_SESSION['appointments_week_doctor_id'] = $weekDoctorId;
 }
-$weekSchedule = $weekDoctorId !== '' ? secretary_week_schedule($pdo, $weekDoctorId, 7) : [];
+$weekSchedule = $weekDoctorId !== '' ? secretary_week_schedule($pdo, $weekDoctorId, $rows, 7) : [];
 
 $secretaryBookEmbedded = true;
 require __DIR__ . '/../pages/secretary/book.php';

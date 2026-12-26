@@ -124,6 +124,7 @@ if (!function_exists('appointment_reservation_room_label')) {
           $hours = function_exists('appointment_booking_hours') ? appointment_booking_hours() : [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
           $roomChoices = function_exists('secretary_room_choice_list') ? secretary_room_choice_list() : [];
           $bookingNote = trim((string) ($a['notes'] ?? ''));
+          $readOnlyReserve = !empty($appointmentWeekShadowStay) && appointment_is_done($a);
           $canCancelReserve = patient_can_cancel_appointment((string) ($a['status'] ?? ''))
               && !appointment_is_done($a);
           $cardNext = $deskNext;
@@ -227,19 +228,21 @@ if (!function_exists('appointment_reservation_room_label')) {
           <?php endif; ?>
           <label class="appt-reserve-note">
             <span class="label">یادداشت</span>
-            <textarea class="input" name="note" rows="2" maxlength="2000" placeholder="یادداشت را بنویسید"><?= e($staffNote) ?></textarea>
+            <textarea class="input" name="note" rows="2" maxlength="2000"<?= $readOnlyReserve ? ' readonly' : ' placeholder="یادداشت را بنویسید"' ?>><?= e($staffNote) ?></textarea>
           </label>
-          <div class="appt-reserve-end">
-            <button type="button" class="btn btn-outline" data-reserve-edit>ویرایش</button>
-          </div>
+          <?php if (!$readOnlyReserve): ?>
+            <div class="appt-reserve-end">
+              <button type="button" class="btn btn-outline" data-reserve-edit>ویرایش</button>
+            </div>
+          <?php endif; ?>
         </form>
         <?php
-          $pilotUpload = appointment_is_card_receipt_pilot($a) && $openHold
+          $pilotUpload = !$readOnlyReserve && appointment_is_card_receipt_pilot($a) && $openHold
               && ($a['status'] ?? '') === 'PENDING_PAYMENT' && (current_user()['role'] ?? '') === 'SECRETARY';
-          $receiptActions = staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay || $pilotUpload, ($stayTab !== '' ? $cardNext : $receiptNext), !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload, showMissingReceipt: false);
+          $receiptActions = staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$readOnlyReserve && (!$canConfirmPay || $pilotUpload), ($stayTab !== '' ? $cardNext : $receiptNext), !$readOnlyReserve && !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload, showMissingReceipt: false);
         ?>
         <?php if (trim($receiptActions) !== ''): ?>
-          <div class="appt-reserve-extras"><?= $receiptActions ?></div>
+          <div class="appt-reserve-extras<?= $readOnlyReserve ? ' appt-reserve-extras--view' : '' ?>"><?= $receiptActions ?></div>
         <?php endif; ?>
         <?php else: ?>
         <div class="appt-card-top">
@@ -423,7 +426,7 @@ if (function_exists('secretary_room_picker_script')) {
 .appt-reserve-end{width:100%;margin-top:.75rem}
 .appt-reserve-end .btn{width:100%;min-height:2.6rem;justify-content:center;background:var(--bg-soft);color:var(--primary-dark)}
 .appt-reserve-extras{display:none;margin-top:.65rem;padding-top:.65rem;border-top:1px solid var(--border,#d5ded9)}
-.appt-card--reserve.is-editing .appt-reserve-extras{display:block}
+.appt-card--reserve.is-editing .appt-reserve-extras,.appt-reserve-extras--view{display:block}
 @media (max-width:640px){.appt-card--reserve .appt-card-top{flex-wrap:wrap}.appt-card--reserve .appt-reserve-facts{grid-template-columns:1fr;width:100%}}
 </style>
 <script>
