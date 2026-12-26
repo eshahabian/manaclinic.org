@@ -220,8 +220,8 @@ function secretary_patient_is_inactive(array $row): bool
     return (int) ($row['is_disabled'] ?? 0) === 1 || secretary_patient_has_unknown_creator($row);
 }
 
-/** Assign an unknown creator to the authenticated secretary without overwriting a known creator. */
-function secretary_claim_unknown_patient(PDO $pdo, string $patientId, array $actor): bool
+/** Attribute a directory edit of an inactive patient to the secretary who saved it. */
+function secretary_claim_inactive_patient(PDO $pdo, string $patientId, array $actor, bool $includeDisabled = true): bool
 {
     $actorId = trim((string) ($actor['id'] ?? ''));
     if (($actor['role'] ?? '') !== 'SECRETARY' || $actorId === '' || $patientId === '') {
@@ -234,10 +234,10 @@ function secretary_claim_unknown_patient(PDO $pdo, string $patientId, array $act
       LEFT JOIN users creator ON creator.id = patient.created_by_user_id
       SET patient.created_by_user_id=?, patient.is_disabled=0
       WHERE patient.id=? AND patient.role='PATIENT'
-        AND COALESCE(TRIM(creator.name), '')=''
-        AND COALESCE(TRIM(creator.username), '')=''
+        AND ((COALESCE(TRIM(creator.name), '')='' AND COALESCE(TRIM(creator.username), '')='')
+             OR (?=1 AND patient.is_disabled=1))
     ");
-    $stmt->execute([$actorId, $patientId]);
+    $stmt->execute([$actorId, $patientId, (int) $includeDisabled]);
     return $stmt->rowCount() > 0;
 }
 
@@ -437,6 +437,9 @@ function secretary_complete_patient_profile(PDO $pdo, string $patientId, ?array 
         return 'مراجعه‌کننده پیدا نشد.';
     }
     if (!secretary_patient_needs_setup($row)) {
+        if ($editingSecretary !== null) {
+            secretary_claim_inactive_patient($pdo, $patientId, $editingSecretary);
+        }
         return null;
     }
     $phone = normalize_phone((string) post('legacy_phone'));
@@ -476,9 +479,7 @@ function secretary_complete_patient_profile(PDO $pdo, string $patientId, ?array 
             try {
                 $update = $pdo->prepare('UPDATE users SET phone=?, preferred_doctor_id=?, referral_source=? WHERE id=?');
                 $update->execute([$phone, $doctorId, $referral, $patientId]);
-                if ($update->rowCount() > 0) {
-                    secretary_claim_unknown_patient($pdo, $patientId, $editingSecretary);
-                }
+                secretary_claim_inactive_patient($pdo, $patientId, $editingSecretary);
                 $pdo->prepare('UPDATE users SET is_disabled=0 WHERE id=?')->execute([$patientId]);
                 $pdo->commit();
                 return true;

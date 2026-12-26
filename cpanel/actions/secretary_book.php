@@ -2,7 +2,17 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/appointment_session.php';
 require_once __DIR__ . '/../includes/secretary_patient.php';
-$user = require_login(['SECRETARY']);
+$bookingPath = (string) ($GLOBALS['path'] ?? '');
+if (in_array($bookingPath, ['/app/book', '/app/appointments'], true)) {
+    require_once __DIR__ . '/../includes/staff_app.php';
+    $user = require_login();
+    if (!staff_app_can_book_appointments($user)) {
+        http_response_code(403);
+        exit('دسترسی ثبت نوبت مجاز نیست.');
+    }
+} else {
+    $user = require_login(['SECRETARY']);
+}
 csrf_verify();
 $actorId = (string) $user['id'];
 $actorName = staff_actor_label($user);
@@ -55,36 +65,26 @@ if (str_starts_with($patientId, 'outreach:')) {
     flash_set('error', 'این کاربر غیرفعال است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
     $bookRedirect('/secretary/appointments?tab=new');
 }
-if ($patientId !== '') {
-    $account = $pdo->prepare('SELECT is_disabled FROM users WHERE id=? LIMIT 1');
-    $account->execute([$patientId]);
-    $accountRow = $account->fetch();
-    if ($accountRow && (int) ($accountRow['is_disabled'] ?? 0) === 1) {
-        flash_set('error', 'این کاربر غیرفعال است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
-        $bookRedirect('/secretary/appointments?tab=new');
-    }
-    if (function_exists('secretary_patient_creator_unknown')) {
-        $creatorStmt = $pdo->prepare("
-          SELECT u.role, cu.name AS created_by_name, cu.username AS created_by_username, cu.role AS created_by_role
-          FROM users u
-          LEFT JOIN users cu ON cu.id = u.created_by_user_id
-          WHERE u.id=? LIMIT 1
-        ");
-        $creatorStmt->execute([$patientId]);
-        $creatorRow = $creatorStmt->fetch() ?: [];
-        if ($creatorRow && secretary_patient_creator_unknown($creatorRow)) {
-            flash_set('error', 'ثبت‌کننده این مراجعه‌کننده نامشخص است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
-            $bookRedirect('/secretary/appointments?tab=new');
-        }
-    }
+$account = $pdo->prepare("
+  SELECT u.role, u.is_disabled, cu.name AS created_by_name, cu.username AS created_by_username
+  FROM users u LEFT JOIN users cu ON cu.id = u.created_by_user_id
+  WHERE u.id=? LIMIT 1
+");
+$account->execute([$patientId]);
+$accountRow = $account->fetch();
+if (!$accountRow) {
+    flash_set('error', 'مراجعه‌کننده پیدا نشد.');
+    $bookRedirect('/secretary/appointments?tab=new');
+}
+if (secretary_patient_is_inactive($accountRow)) {
+    flash_set('error', 'این کاربر غیرفعال است. اول از فهرست مراجعه‌کنندگان فعالش کنید.');
+    $bookRedirect('/secretary/appointments?tab=new');
 }
 
-if ($patientId !== '' && function_exists('secretary_complete_patient_profile')) {
-    $setupError = secretary_complete_patient_profile($pdo, $patientId);
-    if ($setupError !== null) {
-        flash_set('error', $setupError);
-        $bookRedirect('/secretary/appointments?tab=new');
-    }
+$setupError = secretary_complete_patient_profile($pdo, $patientId);
+if ($setupError !== null) {
+    flash_set('error', $setupError);
+    $bookRedirect('/secretary/appointments?tab=new');
 }
 
 $referralToSave = null;

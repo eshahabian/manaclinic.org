@@ -49,6 +49,46 @@ function collaboration_requests(PDO $pdo, int $limit = 40): array
     return $stmt->fetchAll() ?: [];
 }
 
+function collaboration_request_is_open(array $request): bool
+{
+    return in_array(strtolower(trim((string) ($request['status'] ?? ''))), ['', 'new'], true);
+}
+
+function collaboration_followup_control_html(array $request, string $path): string
+{
+    if (!collaboration_request_is_open($request)) {
+        return '<span class="badge">پیگیری شد</span>';
+    }
+
+    return '<form method="post" action="' . e(url($path)) . '">'
+        . csrf_field()
+        . '<input type="hidden" name="action" value="collaboration_done">'
+        . '<input type="hidden" name="id" value="' . e((string) $request['id']) . '">'
+        . '<button type="submit" class="btn btn-outline btn-sm">پیگیری شد</button></form>';
+}
+
+/** Call from the request list after its access check. */
+function collaboration_mark_followed_up(PDO $pdo, string $returnPath): never
+{
+    csrf_verify();
+    $id = post('id');
+    if (!preg_match('/^[a-f0-9]{24}$/D', $id)) {
+        flash_set('error', 'درخواست همکاری مشخص نیست.');
+        redirect($returnPath);
+    }
+
+    ensure_collaboration_schema($pdo);
+    $stmt = $pdo->prepare("
+      UPDATE collaboration_requests SET status='done'
+      WHERE id=? AND (status IS NULL OR TRIM(status)='' OR LOWER(TRIM(status))='new')
+    ");
+    $stmt->execute([$id]);
+    if ($stmt->rowCount() > 0) {
+        flash_set('success', 'درخواست همکاری به‌عنوان پیگیری‌شده ثبت شد.');
+    }
+    redirect($returnPath);
+}
+
 function collaboration_safe_return(string $next): string
 {
     $path = parse_url(trim($next), PHP_URL_PATH);

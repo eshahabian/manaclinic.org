@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/clinic_excel_reports.php';
 
 $user = require_login();
-$reportPath = '/staff/excel-reports';
+$reportPath = ($GLOBALS['path'] ?? '') === '/app/excel-reports' ? '/app/excel-reports' : '/staff/excel-reports';
 $embeddedReport = ($_GET['embed'] ?? null) === '1';
 $reportQuery = $embeddedReport ? 'embed=1&' : '';
 header('Cache-Control: private, no-store');

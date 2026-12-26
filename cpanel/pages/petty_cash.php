@@ -99,8 +99,8 @@ ob_start();
   </section>
 <?php else: ?>
 <?php require_once __DIR__ . '/../includes/clinic_excel_reports.php'; ?>
-<?php if (clinic_excel_reports_allowed($user)): ?>
-  <a class="btn btn-outline" href="<?= e(url('/staff/excel-reports?type=cash&jy=' . $range['year'] . '&jm=' . $range['month'])) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل تنخواه</a>
+<?php if ($embedded ? staff_app_can_export_excel($user) : clinic_excel_reports_allowed($user)): ?>
+  <a class="btn btn-outline" href="<?= e(url(($embedded ? '/app/excel-reports' : '/staff/excel-reports') . '?type=cash&jy=' . $range['year'] . '&jm=' . $range['month'])) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل تنخواه</a>
 <?php endif; ?>
 <p class="muted">مبلغ ورودی و هزینه‌ها اینجا می‌ماند. آخر ماه جمع هر قلم، مثل دستمال کاغذی، در همین صفحه است.</p>
 

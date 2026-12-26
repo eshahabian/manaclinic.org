@@ -26,9 +26,7 @@ try {
         flash_set('error', 'معرف ذخیره نشد.');
         redirect($back);
     }
-    if (user_referral_normalize((string) ($patient['referral_source'] ?? '')) !== $referral) {
-        secretary_claim_unknown_patient($pdo, $id, $actor);
-    }
+    secretary_claim_inactive_patient($pdo, $id, $actor);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {

@@ -170,7 +170,7 @@ ob_start();
     <label class="label" for="patient-status-filter">وضعیت</label>
     <select class="input" id="patient-status-filter" aria-controls="secretary-account-edit">
       <option value="">همه</option>
-      <option value="active">فعال</option>
+      <option value="active" selected>فعال</option>
       <option value="inactive">غیرفعال</option>
     </select>
   </div>
@@ -237,7 +237,7 @@ ob_start();
           [$feeResidence, $feeAmount] = patient_fee_booking_details($u);
           $feeKey = $feeResidence !== '' ? $feeResidence : 'default';
         ?>
-        <tr class="secretary-account-row<?= $inactive ? ' is-inactive-person' : '' ?>" data-search="<?= e($accountSearch) ?>" data-status="<?= $inactive ? 'inactive' : 'active' ?>" data-doctor="<?= e((string) ($u['preferred_doctor_id'] ?? '')) ?>" data-fee="<?= e($feeKey) ?>">
+        <tr class="secretary-account-row<?= $inactive ? ' is-inactive-person' : '' ?>" data-search="<?= e($accountSearch) ?>" data-status="<?= $inactive ? 'inactive' : 'active' ?>" data-doctor="<?= e((string) ($u['preferred_doctor_id'] ?? '')) ?>" data-fee="<?= e($feeKey) ?>"<?= $inactive ? ' hidden' : '' ?>>
           <td>
             <div class="patient-name-cell">
               <?php if ($isUser): ?>

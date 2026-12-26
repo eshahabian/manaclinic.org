@@ -39,7 +39,7 @@ if (post('action') === 'set_disabled') {
     }
     if ($disabled === 0) {
         // Clicking the explicit Activate control is an intentional status change.
-        secretary_claim_unknown_patient($pdo, $userId, $actor);
+        secretary_claim_inactive_patient($pdo, $userId, $actor, includeDisabled: false);
     }
     $pdo->prepare('UPDATE users SET is_disabled=? WHERE id=?')->execute([$disabled, $userId]);
     flash_set('success', $disabled
@@ -161,9 +161,7 @@ if (post('action') === 'rename_patient') {
         }
         $update = $pdo->prepare("UPDATE users SET name=? WHERE id=? AND role='PATIENT'");
         $update->execute([$patientName, $userId]);
-        if ($update->rowCount() > 0) {
-            secretary_claim_unknown_patient($pdo, $userId, $actor);
-        }
+        secretary_claim_inactive_patient($pdo, $userId, $actor);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -218,12 +216,9 @@ try {
     user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor, $patientName) {
         $pdo->beginTransaction();
         try {
-            // MySQL reports changed rows (not matched rows) with the site's PDO configuration.
             $update = $pdo->prepare('UPDATE users SET name=COALESCE(?, name), preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
             $update->execute([$patientName, $doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
-            if ($update->rowCount() > 0) {
-                secretary_claim_unknown_patient($pdo, $userId, $actor);
-            }
+            secretary_claim_inactive_patient($pdo, $userId, $actor);
             if ($referral !== null) {
                 user_referral_sync_payments($pdo, $userId);
             }

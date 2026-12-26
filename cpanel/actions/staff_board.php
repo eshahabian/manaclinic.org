@@ -6,7 +6,9 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../includes/staff_board.php';
 
 $user = require_login(['SECRETARY', 'ADMIN', 'DOCTOR']);
-if (!staff_board_can_access($user)) {
+$isStaffAppBoard = ($GLOBALS['path'] ?? '') === '/app/staff-board/api';
+$canAccess = $isStaffAppBoard ? staff_app_can_open_board($user) : staff_board_can_access($user);
+if (!$canAccess) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'دسترسی ندارید.'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -34,6 +36,7 @@ try {
         exit;
     }
 
+    csrf_verify();
     if (!staff_board_can_edit($user)) {
         http_response_code(403);
         echo json_encode(['ok' => false, 'error' => 'ویرایش مجاز نیست.'], JSON_UNESCAPED_UNICODE);

@@ -290,8 +290,8 @@ function staff_board_render(PDO $pdo, array $user, array $opts = []): string
     $canEdit = staff_board_can_edit($user);
     $items = staff_board_list($pdo, $filter);
     $counts = staff_board_counts($pdo);
-    $api = url(staff_board_api_url());
-    $selfPath = staff_board_path_for($user);
+    $api = url($opts['api'] ?? staff_board_api_url());
+    $selfPath = $opts['path'] ?? staff_board_path_for($user);
 
     ob_start();
     ?>

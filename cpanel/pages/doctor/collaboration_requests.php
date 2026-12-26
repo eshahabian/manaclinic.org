@@ -10,6 +10,10 @@ if (!collaboration_user_can_read($pdo, $ctx['user'] ?? null)) {
     redirect('/doctor/notifications');
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && post('action') === 'collaboration_done') {
+    collaboration_mark_followed_up($pdo, '/doctor/collaboration-requests');
+}
+
 $rows = collaboration_requests($pdo, 80);
 
 ob_start();
@@ -30,6 +34,7 @@ ob_start();
             · <?= e(format_fa_datetime((string) ($request['created_at'] ?? ''))) ?>
           </p>
           <p style="margin:.45rem 0 0;line-height:1.8"><?= e((string) ($request['message'] ?? '')) ?></p>
+          <?= collaboration_followup_control_html($request, '/doctor/collaboration-requests') ?>
         </article>
       <?php endforeach; ?>
     </div>

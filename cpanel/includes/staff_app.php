@@ -37,8 +37,47 @@ function staff_app_limited_doctor(array $user): bool
     return ($user['role'] ?? '') === 'DOCTOR' && !staff_app_full_access($user);
 }
 
+function staff_app_is_garsichi(array $user): bool
+{
+    // Verified Atieh Garschi account, independent of editable display names.
+    return ($user['role'] ?? '') === 'DOCTOR'
+        && ($user['id'] ?? '') === '36dfdb042124cb0a89814c30';
+}
+
+function staff_app_can_book_appointments(array $user): bool
+{
+    return ($user['role'] ?? '') === 'SECRETARY'
+        || staff_app_is_eshahabian($user)
+        || staff_app_is_garsichi($user);
+}
+
+function staff_app_can_open_board(array $user): bool
+{
+    return staff_app_can_book_appointments($user)
+        || (($user['role'] ?? '') === 'DOCTOR' && strtolower(trim((string) ($user['username'] ?? ''))) === 'shgeranmaye');
+}
+
+function staff_app_can_export_excel(array $user): bool
+{
+    require_once __DIR__ . '/clinic_excel_reports.php';
+    return ($user['role'] ?? '') !== 'SECRETARY' && clinic_excel_reports_allowed($user);
+}
+
 function staff_app_path_allowed(array $user, string $path, string $method): bool
 {
+    if ($path === '/app/book') {
+        return staff_app_can_book_appointments($user) && in_array($method, ['GET', 'POST'], true);
+    }
+    if ($path === '/app/appointments' && $method === 'POST') {
+        return staff_app_can_book_appointments($user);
+    }
+    if ($path === '/app/staff-board' || $path === '/app/staff-board/api') {
+        return staff_app_can_open_board($user)
+            && ($method === 'GET' || ($path === '/app/staff-board/api' && $method === 'POST'));
+    }
+    if ($path === '/app/excel-reports') {
+        return staff_app_can_export_excel($user) && in_array($method, ['GET', 'POST'], true);
+    }
     if ($path === '/app/follow-up') {
         return match ($method) {
             'GET', 'POST' => (in_array($user['role'] ?? '', ['ADMIN','DOCTOR'], true) && staff_app_is_eshahabian($user))
@@ -2374,7 +2413,7 @@ function staff_app_render(string $active, string $title, string $description, st
     $navKey = match ($active) {
         'chat' => 'chat',
         'profile' => 'profile',
-        'appointments' => 'appointments',
+        'appointments', 'book' => 'appointments',
         'hours' => 'hours',
         'petty' => 'petty',
         'complaints' => 'complaints',
@@ -2751,7 +2790,7 @@ function staff_app_render(string $active, string $title, string $description, st
   <?php if (!empty($GLOBALS['pageScripts'])): ?>
     <?= $GLOBALS['pageScripts'] ?>
   <?php endif; ?>
-  <?php if (!$locked && $user): ?>
+  <?php if (!$locked && $user && staff_app_can_export_excel($user)): ?>
     <?php require __DIR__ . '/clinic_excel_dialog.php'; ?>
   <?php endif; ?>
 </body>

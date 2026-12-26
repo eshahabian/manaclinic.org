@@ -12,17 +12,50 @@ $role = (string) ($user['role'] ?? '');
 $canManageApp = $role === 'SECRETARY' || staff_app_is_eshahabian($user);
 $name = trim((string) ($user['name'] ?? ''));
 
-if ($path === '/app/excel-reports' && !meeting_minutes_is_accountant($user)) {
-    require __DIR__ . '/clinic_excel_reports.php';
-    exit;
-}
-
 // Check every app route before any data is read or any POST action runs.
 if (!staff_app_path_allowed($user, $path, $method)) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
     echo 'شما به این بخش از برنامه دسترسی ندارید.';
+    exit;
+}
+
+if ($path === '/app/excel-reports') {
+    require __DIR__ . '/clinic_excel_reports.php';
+    exit;
+}
+
+if ($path === '/app/staff-board/api') {
+    require __DIR__ . '/../actions/staff_board.php';
+    exit;
+}
+
+if ($path === '/app/staff-board') {
+    require_once __DIR__ . '/../includes/staff_board.php';
+    $html = staff_board_render($pdo, $user, [
+        'filter' => trim((string) ($_GET['filter'] ?? 'open')),
+        'path' => '/app/staff-board',
+        'api' => '/app/staff-board/api',
+    ]);
+    $GLOBALS['pageScripts'] = '<script src="' . e(url('/assets/js/mentions.js')) . '?v=20260916n"></script>'
+        . staff_board_scripts();
+    staff_app_render('staff-board', 'یادداشت مشترک', '', $html);
+    exit;
+}
+
+if ($path === '/app/book') {
+    if ($method === 'POST') {
+        require __DIR__ . '/../actions/secretary_book.php';
+        exit;
+    }
+    require_once __DIR__ . '/../includes/appointment_payment.php';
+    $secretaryBookEmbedded = true;
+    $secretaryBookNext = '/app/book';
+    require __DIR__ . '/secretary/book.php';
+    $GLOBALS['pageHead'] = '<link rel="stylesheet" href="' . e(url('/assets/vendor/jalali/jalalidatepicker.min.css')) . '">';
+    $GLOBALS['pageScripts'] = (string) ($secretaryBookScripts ?? '');
+    staff_app_render('book', 'ثبت نوبت جدید', '', '<h1>ثبت نوبت جدید</h1>' . $secretaryBookFormHtml);
     exit;
 }
 
@@ -397,22 +430,31 @@ if ($method === 'POST' && $path === '/app/therapists') {
         flash_set('error', 'فهرست درمانگرها با منشی است.');
         redirect('/app');
     }
+    if (post('action') === 'collaboration_done') {
+        require_once __DIR__ . '/../includes/collaboration.php';
+        collaboration_mark_followed_up($pdo, '/app/therapists');
+    }
     $_POST['next'] = '/app/therapists';
     require __DIR__ . '/../actions/secretary_therapists.php';
     exit;
 }
 
 if ($method === 'POST' && $path === '/app/appointments') {
-    if (!$canManageApp) {
-        flash_set('error', 'ثبت وقت با منشی است.');
-        redirect('/app/appointments');
-    }
     if (post('action') === 'confirm_payment') {
+        if (!$canManageApp) {
+            http_response_code(403);
+            exit('ثبت پرداخت از این حساب مجاز نیست.');
+        }
         require __DIR__ . '/../actions/secretary_appointments.php';
         exit;
     }
     require __DIR__ . '/../actions/secretary_book.php';
     exit;
+}
+
+if ($method === 'POST' && $path === '/app/consult' && post('action') === 'collaboration_done') {
+    require_once __DIR__ . '/../includes/collaboration.php';
+    collaboration_mark_followed_up($pdo, '/app/consult');
 }
 
 if ($method === 'POST' && $path === '/app/rooms') {
@@ -688,9 +730,20 @@ if ($section === 'home') {
         <em>Petty Cash</em>
       </a>
       <?php endif; ?>
-      <?php require_once __DIR__ . '/../includes/clinic_excel_reports.php'; ?>
-      <?php if (clinic_excel_reports_allowed($user)): ?>
-      <a class="sapp-tile" href="<?= e(url('/staff/excel-reports')) ?>" data-excel-report="menu" aria-haspopup="dialog">
+      <?php if (staff_app_home_tile_allowed($user, '/app/book')): ?>
+      <a class="sapp-tile" href="<?= e(url('/app/book')) ?>">
+        <span class="sapp-ico sapp-ico-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-8 3v5m-2.5-2.5h5"/></svg></span>
+        <strong>ثبت نوبت جدید</strong>
+      </a>
+      <?php endif; ?>
+      <?php if (staff_app_home_tile_allowed($user, '/app/staff-board')): ?>
+      <a class="sapp-tile" href="<?= e(url('/app/staff-board')) ?>">
+        <span class="sapp-ico sapp-ico-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h3"/></svg></span>
+        <strong>یادداشت مشترک</strong>
+      </a>
+      <?php endif; ?>
+      <?php if (staff_app_can_export_excel($user)): ?>
+      <a class="sapp-tile" href="<?= e(url('/app/excel-reports')) ?>" data-excel-report="menu" aria-haspopup="dialog">
         <span class="sapp-ico sapp-ico-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M11 9v11"/></svg></span>
         <strong>خروجی اکسل</strong>
       </a>
@@ -771,6 +824,7 @@ if ($section === 'therapists') {
             <strong><?= e((string) $request['name']) ?></strong>
             <div><?= e((string) $request['specialty']) ?> · <?= e((string) $request['phone']) ?></div>
             <small><?= e((string) $request['message']) ?></small>
+            <?= collaboration_followup_control_html($request, '/app/therapists') ?>
           </article>
         <?php endforeach; ?>
       </div>
@@ -819,7 +873,7 @@ if ($section === 'appointments') {
         $error = 'بارگذاری وقت‌ها الان ممکن نیست.';
     }
     $bookForm = '';
-    if ($canManageApp) {
+    if (staff_app_can_book_appointments($user)) {
         require_once __DIR__ . '/../includes/appointment_payment.php';
         $secretaryBookEmbedded = true;
         $secretaryBookNext = $currentAppointmentPath;
@@ -839,16 +893,15 @@ if ($section === 'appointments') {
     ob_start();
     ?>
     <?php if ($bookForm !== ''): ?>
-      <h1>ثبت وقت</h1>
+      <h1>ثبت نوبت جدید</h1>
       <?= $bookForm ?>
       <h2 class="sapp-day">وقت‌های روز</h2>
     <?php else: ?>
       <h1>وقت‌ها</h1>
       <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک بر اساس روز و درمانگر انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
     <?php endif; ?>
-    <?php require_once __DIR__ . '/../includes/clinic_excel_reports.php'; ?>
-    <?php if (clinic_excel_reports_allowed($user)): ?>
-      <a class="btn btn-outline" href="<?= e(url('/staff/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
+    <?php if (staff_app_can_export_excel($user)): ?>
+      <a class="btn btn-outline" href="<?= e(url('/app/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
     <?php endif; ?>
     <?php if ($clinicWide && $scheduleDoctors !== []): ?>
       <form method="get" action="<?= e(url('/app/appointments')) ?>" style="display:flex;align-items:end;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
@@ -1972,7 +2025,7 @@ if ($section === 'consult') {
       <?php
         $collabPhone = (string) ($request['phone'] ?? '');
         $collabName = trim((string) ($request['name'] ?? ''));
-        $collabOpen = strtolower(trim((string) ($request['status'] ?? 'new'))) === '' || strtolower(trim((string) ($request['status'] ?? 'new'))) === 'new';
+        $collabOpen = collaboration_request_is_open($request);
       ?>
       <article class="sapp-consult<?= $collabOpen ? ' is-new' : '' ?>">
         <header>
@@ -1982,6 +2035,7 @@ if ($section === 'consult') {
         <a href="tel:<?= e($collabPhone) ?>" dir="ltr"><?= e(to_fa_digits($collabPhone)) ?></a>
         <p><?= e((string) ($request['message'] ?? '')) ?></p>
         <small class="muted"><?= e(format_fa_datetime((string) ($request['created_at'] ?? ''))) ?></small>
+        <?= collaboration_followup_control_html($request, '/app/consult') ?>
       </article>
     <?php endforeach; ?>
     <?php
