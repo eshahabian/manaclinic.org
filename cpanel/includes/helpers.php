@@ -535,7 +535,7 @@ function rich_editor_text_colors(): array
 
 /**
  * نوار ابزار مشترک ادیتور (مثل شرح حال درمانگر).
- * opts: id, class, data_rich_toolbar (bool), compact (bool — بدون سایز فونت)
+ * opts: id, class, data_rich_toolbar (bool), compact (bool — بدون سایز فونت), hide_remove_format (bool)
  */
 function rich_editor_toolbar_html(array $opts = []): string
 {
@@ -573,7 +573,9 @@ function rich_editor_toolbar_html(array $opts = []): string
       <span class="tool-sep"></span>
       <button type="button" class="tool-btn" data-cmd="insertTable" title="درج جدول">جدول</button>
       <button type="button" class="tool-btn" data-cmd="emoji" title="ایموجی">😊</button>
-      <button type="button" class="tool-btn" data-cmd="removeFormat" title="پاک کردن فرمت">پاک‌کردن رنگ</button>
+      <?php if (empty($opts['hide_remove_format'])): ?>
+        <button type="button" class="tool-btn" data-cmd="removeFormat" title="پاک کردن فرمت">پاک‌کردن رنگ</button>
+      <?php endif; ?>
     </div>
     <?php
     return (string) ob_get_clean();

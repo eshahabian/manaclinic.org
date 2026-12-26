@@ -304,10 +304,7 @@ function staff_board_render(PDO $pdo, array $user, array $opts = []): string
         <div>
           <p class="staff-board-kicker">همکاری منشی‌ها</p>
           <h1>یادداشت مشترک</h1>
-          <p class="muted staff-board-lead">
-            نکته‌های کاری را اینجا بنویسید تا همکار هم ببیند — مثلاً «تا آخر ماه آینده وقت نمی‌خواهد».
-            متن را انتخاب کنید و Bold / زیرخط / رنگ / جدول بزنید؛ تیک یعنی انجام شد یا دیده شد.
-          </p>
+          <p class="muted staff-board-lead">نکته‌های کاری را اینجا بنویسید تا همکار هم ببیند.</p>
         </div>
         <div class="staff-board-stats" aria-live="polite">
           <span><strong id="staff-board-count-open"><?= e(to_fa_digits((string) $counts['open'])) ?></strong> باز</span>
@@ -335,8 +332,7 @@ function staff_board_render(PDO $pdo, array $user, array $opts = []): string
 
       <?php if ($canEdit): ?>
         <div class="staff-board-composer panel" id="staff-board-composer">
-          <p class="muted" style="margin:0;font-size:.85rem">یادداشت آزاد کاری؛ منشی‌ها، مدیر، دکتر شیوا و دکتر عطیه گارسچی می‌بینند.</p>
-          <?= rich_editor_toolbar_html(['id' => 'staff-board-toolbar']) ?>
+          <?= rich_editor_toolbar_html(['id' => 'staff-board-toolbar', 'hide_remove_format' => true]) ?>
           <div
             id="staff-board-editor"
             class="clinical-editor clinical-editor-sm"
@@ -347,7 +343,7 @@ function staff_board_render(PDO $pdo, array $user, array $opts = []): string
             data-placeholder="نکته کاری را اینجا بنویسید…"
           ></div>
           <div class="staff-board-composer-foot">
-            <span class="muted" id="staff-board-status">Ctrl+Enter یا دکمه افزودن = ذخیره</span>
+            <span class="muted" id="staff-board-status" role="status"></span>
             <button type="button" class="btn btn-primary btn-sm" id="staff-board-add">افزودن</button>
           </div>
         </div>
