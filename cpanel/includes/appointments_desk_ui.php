@@ -127,22 +127,164 @@ ob_start();
 <link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">
 <div class="appt-desk">
 <h1 class="appt-desk-title">نوبت‌ها</h1>
-<?php require_once __DIR__ . '/clinic_excel_reports.php'; ?>
-<?php if (clinic_excel_reports_allowed(current_user())): ?>
-  <a class="btn btn-outline" href="<?= e(url('/staff/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
+<?php
+require_once __DIR__ . '/clinic_excel_reports.php';
+$showExcelReport = clinic_excel_reports_allowed($deskUser);
+$showDeleteAll = !empty($appointmentsDeskAdminTools);
+?>
+<?php if ($showExcelReport || $showDeleteAll): ?>
+  <div class="appt-toolbar appt-desk-tools">
+    <?php if ($showExcelReport): ?>
+      <a class="btn btn-outline" href="<?= e(url('/staff/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
+    <?php endif; ?>
+    <?php if ($showDeleteAll): ?>
+      <button type="button" class="btn btn-outline appt-delete-trigger" id="open-delete-all-appointments" aria-haspopup="dialog">حذف همه نوبت‌ها</button>
+    <?php endif; ?>
+  </div>
 <?php endif; ?>
 <p class="muted appt-desk-lead" style="margin-top:.35rem;font-size:.9rem">نوبت جدید را از تب صورتی ثبت کنید. رزروهای موقت در «لیست رزرو» و نوبت‌های قطعی در «نوبت‌های پیش‌رو» هستند.</p>
-<?php if (!empty($appointmentsDeskAdminTools)): ?>
-  <div class="appt-toolbar">
-    <form method="post" action="<?= e(url('/admin/appointments')) ?>" onsubmit="return confirm('همه نوبت‌ها برای همیشه حذف شوند؟');">
+<?php if ($showDeleteAll): ?>
+  <dialog class="secretary-validation-dialog appt-delete-dialog" id="delete-all-appointments-dialog" dir="rtl" aria-labelledby="delete-all-appointments-title" aria-describedby="delete-all-appointments-warning">
+    <h2 id="delete-all-appointments-title">حذف همه نوبت‌ها</h2>
+    <p id="delete-all-appointments-warning">همه نوبت‌ها و پرداخت‌های مربوط به آن‌ها برای همیشه حذف می‌شوند.</p>
+    <form method="post" action="<?= e(url('/admin/appointments')) ?>">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="delete_all">
-      <button type="submit" class="btn btn-outline btn-sm" style="color:var(--danger)">حذف همه نوبت‌ها</button>
+      <input type="hidden" name="confirmation" value="">
+      <div data-delete-captcha hidden>
+        <label class="label" for="appointments-delete-captcha">پاسخ کپچا <bdi dir="ltr" data-delete-question></bdi></label>
+        <input id="appointments-delete-captcha" name="captcha" class="input" type="text" inputmode="numeric" maxlength="2" autocomplete="off" disabled>
+      </div>
+      <p data-delete-status role="status"></p>
+      <p data-delete-timer hidden>زمان باقی‌مانده برای انصراف <bdi></bdi> ثانیه</p>
+      <div class="appt-delete-actions">
+        <button type="button" class="btn btn-outline" data-delete-cancel autofocus>انصراف</button>
+        <button type="submit" class="btn btn-danger" data-delete-arm disabled>شروع شمارش معکوس</button>
+      </div>
     </form>
-  </div>
+  </dialog>
+  <script>
+  (() => {
+    const trigger = document.getElementById("open-delete-all-appointments");
+    const dialog = document.getElementById("delete-all-appointments-dialog");
+    if (typeof dialog.showModal !== "function") return;
+    const form = dialog.querySelector("form");
+    const captcha = form.elements.namedItem("captcha");
+    const confirmation = form.elements.namedItem("confirmation");
+    const captchaGroup = dialog.querySelector("[data-delete-captcha]");
+    const question = dialog.querySelector("[data-delete-question]");
+    const status = dialog.querySelector("[data-delete-status]");
+    const timer = dialog.querySelector("[data-delete-timer]");
+    const seconds = timer.querySelector("bdi");
+    const arm = dialog.querySelector("[data-delete-arm]");
+    const cancel = dialog.querySelector("[data-delete-cancel]");
+    const format = new Intl.NumberFormat("fa-IR");
+    let generation = 0;
+    let ticking;
+    let submitting = false;
+
+    async function request(action) {
+      const body = new URLSearchParams(new FormData(form));
+      body.set("action", action);
+      if (action !== "arm_delete_all") body.delete("captcha");
+      const response = await fetch(form.getAttribute("action"), {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body,
+        keepalive: action === "cancel_delete_all"
+      });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("پاسخ سرور دریافت نشد. صفحه را تازه کنید.");
+      }
+      return response.json();
+    }
+
+    trigger.addEventListener("click", async () => {
+      const attempt = ++generation;
+      form.reset();
+      confirmation.value = "";
+      captcha.disabled = true;
+      captchaGroup.hidden = timer.hidden = arm.hidden = true;
+      arm.disabled = true;
+      status.textContent = "در حال دریافت کپچا…";
+      dialog.showModal();
+      try {
+        const result = await request("prepare_delete_all");
+        if (attempt !== generation || !dialog.open) return;
+        if (!result.ok) throw new Error(result.error);
+        confirmation.value = result.confirmation;
+        question.textContent = result.question;
+        captchaGroup.hidden = arm.hidden = false;
+        arm.disabled = captcha.disabled = false;
+        captcha.required = true;
+        status.textContent = "";
+        captcha.focus();
+      } catch (error) {
+        if (attempt === generation && dialog.open) {
+          status.textContent = error.message || "کپچا دریافت نشد. دوباره تلاش کنید.";
+        }
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (arm.disabled || captcha.disabled || !confirmation.value) return;
+      const attempt = generation;
+      arm.disabled = true;
+      try {
+        const result = await request("arm_delete_all");
+        if (attempt !== generation || !dialog.open) return;
+        if (!result.ok) {
+          status.textContent = result.error;
+          captcha.select();
+          arm.disabled = false;
+          return;
+        }
+        captcha.disabled = captchaGroup.hidden = arm.hidden = true;
+        status.textContent = "برای توقف حذف، «انصراف» را بزنید.";
+        timer.hidden = false;
+        cancel.focus();
+        const deadline = performance.now() + result.delay_seconds * 1000;
+        function tick() {
+          if (!dialog.open || attempt !== generation) return;
+          const remaining = Math.ceil((deadline - performance.now()) / 1000);
+          if (remaining > 0) {
+            seconds.textContent = format.format(remaining);
+            ticking = setTimeout(tick, 100);
+            return;
+          }
+          submitting = true;
+          cancel.disabled = true;
+          timer.hidden = true;
+          status.textContent = "در حال حذف نوبت‌ها…";
+          form.submit();
+        }
+        tick();
+      } catch {
+        if (attempt !== generation || !dialog.open) return;
+        status.textContent = "ارتباط برقرار نشد. پنجره را ببندید و دوباره باز کنید.";
+      }
+    });
+
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", (event) => { if (submitting) event.preventDefault(); });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog && !submitting) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      generation++;
+      clearTimeout(ticking);
+      if (confirmation.value && !submitting) request("cancel_delete_all").catch(() => {});
+    });
+  })();
+  </script>
 <?php endif; ?>
 
 <style>
+.appt-desk-tools { justify-content: space-between; }
+.appt-delete-trigger { color: var(--danger); }
+.appt-delete-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; }
+.appt-delete-dialog [data-delete-status]:empty { display: none; }
 .binder-tab-unpaid { background-color: #f3c4c4; color: #6a1f1f; }
 .binder-tab-unpaid.is-active { color: #b33a3a; }
 .appt-desk > .binder-tile > .binder-tabs { flex-wrap: wrap; }
