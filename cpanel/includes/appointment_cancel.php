@@ -204,7 +204,7 @@ function appointment_is_done(array $row, ?int $now = null): bool
     return $start > 0 && $start < $now;
 }
 
-function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array $actor, string $note, string $side = 'patient'): array
+function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array $actor, string $note, string $side = 'patient', ?string $staffNote = null): array
 {
     $side = $side === 'clinic' ? 'clinic' : 'patient';
     $note = trim($note);
@@ -233,7 +233,7 @@ function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array
     if (appointment_is_done($row)) {
         throw new RuntimeException('این جلسه برگزار شده و کنسلی ندارد.');
     }
-    if (!staff_can_mark_patient_cancelled((string) $row['status'])) {
+    if (!patient_can_cancel_appointment((string) $row['status'])) {
         throw new RuntimeException('این نوبت قابل ثبت کنسلی نیست.');
     }
 
@@ -271,10 +271,11 @@ function secretary_mark_patient_cancelled(PDO $pdo, string $appointmentId, array
       SET status='CANCELLED',
           cancel_reason=?,
           cancellation_note=?,
+          staff_payment_note=COALESCE(?, staff_payment_note),
           cancelled_by_user_id=?,
           cancelled_at=NOW()
       WHERE id=?
-    ")->execute([$side === 'clinic' ? 'clinic' : 'patient', $note, (string) ($actor['id'] ?? ''), $appointmentId]);
+    ")->execute([$side === 'clinic' ? 'clinic' : 'patient', $note, $staffNote, (string) ($actor['id'] ?? ''), $appointmentId]);
     if (function_exists('clinic_rooms_ready') || is_file(__DIR__ . '/clinic_rooms.php')) {
         if (!function_exists('clinic_rooms_ready')) {
             require_once __DIR__ . '/clinic_rooms.php';

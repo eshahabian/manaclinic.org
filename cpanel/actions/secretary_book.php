@@ -334,15 +334,11 @@ try {
         if ($walletPaused) {
             $payStatus = $payMethod === 'paid' && $index < $paidCount ? 'PAID' : 'PENDING';
             $payRef = $payStatus === 'PAID' ? 'SECRETARY' : ($isFirst ? 'UNPAID' : 'LATER');
-            $payNote = $payStatus === 'PENDING'
-                ? ($isFirst ? 'پرداخت نشده' : 'پرداخت بعدی؛ تکرار نوبت')
-                : null;
+            $payNote = $isFirst && $payStatus === 'PENDING' ? 'پرداخت نشده' : null;
         } else {
             $payStatus = (!$isFirst || $payMethod === 'later') ? 'PENDING' : 'PAID';
             $payRef = !$isFirst ? 'LATER' : ($payMethod === 'wallet' ? 'WALLET' : ($payMethod === 'card' ? 'CARD' : 'LATER'));
-            $payNote = (!$isFirst || $payMethod === 'later')
-                ? ($isFirst ? 'پرداخت بعدی؛ بدهی نوبت منشی' : 'پرداخت بعدی؛ تکرار نوبت')
-                : null;
+            $payNote = $isFirst && $payMethod === 'later' ? 'پرداخت بعدی؛ بدهی نوبت منشی' : null;
         }
         $isPaid = $payStatus === 'PAID';
         // Reservation status is independent of payment. Only the selected date can be final.

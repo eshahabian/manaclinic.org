@@ -10,6 +10,11 @@ csrf_verify();
 
 $action = post('reject_request') === '1' ? 'reject_booking' : post('action');
 $next = safe_next_path(post('next')) ?? '/secretary/appointments';
+$reservationCancelSide = $action === 'save_reservation_details' ? match (post('reserve_status')) {
+    'cancel_patient' => 'patient',
+    'cancel_clinic' => 'clinic',
+    default => null,
+} : null;
 
 if ($action === 'set_cancelled_status') {
     $appointmentId = trim((string) post('appointment_id'));
@@ -204,7 +209,7 @@ if ($action === 'set_time') {
     redirect($next);
 }
 
-if ($action === 'save_reservation_details') {
+if (in_array($action, ['save_reservation_details', 'save_reservation_note'], true) && $reservationCancelSide === null) {
     $appointmentId = trim((string) post('appointment_id'));
     try {
         if ($appointmentId === '') {
@@ -220,6 +225,17 @@ if ($action === 'save_reservation_details') {
         }
         if (!in_array((string) ($row['status'] ?? ''), ['PENDING_APPROVAL', 'PENDING_PAYMENT', 'CONFIRMED'], true)) {
             throw new RuntimeException('این نوبت دیگر قابل ویرایش از این کارت نیست.');
+        }
+
+        $note = trim(post('note'));
+        if ((function_exists('mb_strlen') ? mb_strlen($note) : strlen($note)) > 2000) {
+            throw new RuntimeException('یادداشت منشی خیلی بلند است.');
+        }
+        if ($action === 'save_reservation_note') {
+            $pdo->prepare("UPDATE appointments SET staff_payment_note=? WHERE id=? AND status IN ('PENDING_APPROVAL','PENDING_PAYMENT','CONFIRMED')")
+                ->execute([$note !== '' ? $note : null, $appointmentId]);
+            flash_set('success', 'یادداشت ذخیره شد.');
+            redirect($next);
         }
 
         if (post('reserve_status') === 'cancelled') {
@@ -268,10 +284,6 @@ if ($action === 'save_reservation_details') {
             throw new RuntimeException('اتاق را انتخاب کنید.');
         }
 
-        $note = trim((string) post('note'));
-        if ((function_exists('mb_strlen') ? mb_strlen($note) : strlen($note)) > 2000) {
-            throw new RuntimeException('یادداشت منشی خیلی بلند است.');
-        }
         $pdo->prepare('UPDATE appointments SET staff_payment_note=? WHERE id=?')
             ->execute([$note !== '' ? $note : null, $appointmentId]);
 
@@ -502,11 +514,22 @@ if ($action === 'confirm_payment') {
     redirect($next);
 }
 
-if ($action === 'cancel_patient') {
-    $appointmentId = post('appointment_id');
+if ($action === 'cancel_patient' || $reservationCancelSide !== null) {
+    $appointmentId = trim(post('appointment_id'));
     $note = post('note');
     try {
-        $result = secretary_mark_patient_cancelled($pdo, $appointmentId, $user, $note, (string) post('cancel_side'));
+        $staffNote = $reservationCancelSide !== null ? trim($note) : null;
+        if ($staffNote !== null && (function_exists('mb_strlen') ? mb_strlen($staffNote) : strlen($staffNote)) > 2000) {
+            throw new RuntimeException('یادداشت منشی خیلی بلند است.');
+        }
+        $result = secretary_mark_patient_cancelled(
+            $pdo,
+            $appointmentId,
+            $user,
+            $reservationCancelSide === null ? $note : '',
+            $reservationCancelSide ?? post('cancel_side'),
+            $staffNote
+        );
         $next = preg_replace('/([?&]tab=)[^&#]*/', '${1}cancelled', $next) ?? $next;
         if (!str_contains($next, 'tab=')) {
             $next .= (str_contains($next, '?') ? '&' : '?') . 'tab=cancelled';

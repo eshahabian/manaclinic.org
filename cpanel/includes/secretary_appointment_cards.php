@@ -109,6 +109,9 @@ if (!function_exists('appointment_reservation_room_label')) {
           $payKey = appointment_reservation_payment_key($a);
           $payLabel = appointment_reservation_payment_label($a);
           $staffNote = trim((string) ($a['staff_payment_note'] ?? ''));
+          if ($staffNote === 'پرداخت بعدی؛ تکرار نوبت') {
+              $staffNote = '';
+          }
           $apptId = (string) ($a['id'] ?? '');
           $ts = $startsAt !== '' ? (strtotime(str_replace('T', ' ', $startsAt)) ?: 0) : 0;
           $dateJalali = '';
@@ -121,11 +124,8 @@ if (!function_exists('appointment_reservation_room_label')) {
           $hours = function_exists('appointment_booking_hours') ? appointment_booking_hours() : [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
           $roomChoices = function_exists('secretary_room_choice_list') ? secretary_room_choice_list() : [];
           $bookingNote = trim((string) ($a['notes'] ?? ''));
-          $canCancelReserve = function_exists('staff_can_mark_patient_cancelled')
-              && staff_can_mark_patient_cancelled((string) ($a['status'] ?? ''));
-          $cancelFormId = 'reserve-cancel-' . ($appointmentCardScope ?? '') . $apptId;
-          $cancelFieldId = ($appointmentCardScope ?? '') . $apptId;
-          $walletPaused = function_exists('patient_wallet_paused') && patient_wallet_paused();
+          $canCancelReserve = patient_can_cancel_appointment((string) ($a['status'] ?? ''))
+              && !appointment_is_done($a);
           $cardNext = $deskNext;
           $stayTab = '';
           if (!empty($appointmentWeekShadowStay)) {
@@ -204,7 +204,10 @@ if (!function_exists('appointment_reservation_room_label')) {
                   <select class="input" name="reserve_status" aria-label="وضعیت نوبت" data-existing-status="<?= e($statusKey) ?>">
                     <option value="temp"<?= $statusKey !== 'reserved' ? ' selected' : '' ?>>رزرو موقت</option>
                     <option value="reserved"<?= $statusKey === 'reserved' ? ' selected' : '' ?>>رزرو نهایی</option>
-                    <option value="cancelled"<?= !$canCancelReserve ? ' disabled' : '' ?>>لغو نوبت</option>
+                    <?php if ($canCancelReserve): ?>
+                      <option value="cancel_patient">لغو از سمت مراجعه‌کننده</option>
+                      <option value="cancel_clinic">لغو از سمت کلینیک</option>
+                    <?php endif; ?>
                   </select>
                 </div>
               </div>
@@ -222,46 +225,22 @@ if (!function_exists('appointment_reservation_room_label')) {
           <?php if ($bookingNote !== ''): ?>
             <div class="appt-note"><strong>یادداشت نوبت:</strong> <?= e($bookingNote) ?></div>
           <?php endif; ?>
-          <div class="appt-reserve-note">
-            <span class="muted">یادداشت منشی</span>
-            <strong class="appt-reserve-value"><?= $staffNote !== '' ? e($staffNote) : 'ثبت نشده' ?></strong>
-            <textarea class="input" name="note" rows="2"><?= e($staffNote) ?></textarea>
-          </div>
-          <?php if ($canCancelReserve): ?>
-          <div class="appt-reserve-cancel-fields">
-            <label class="label" for="cancel-side-<?= e($cancelFieldId) ?>">کنسلی از کدام سمت است؟</label>
-            <select class="input" id="cancel-side-<?= e($cancelFieldId) ?>" name="cancel_side" form="<?= e($cancelFormId) ?>" required disabled>
-              <option value="patient">از سمت مراجع — حداقل ۲۴ ساعت کل مبلغ، کمتر از ۲۴ ساعت بدون استرداد</option>
-              <option value="clinic"><?= $walletPaused ? 'از سمت منشی — حتی یک دقیقه مانده باشد کل مبلغ برمی‌گردد' : 'از سمت منشی — حتی یک دقیقه مانده باشد کل مبلغ به کیف پول برمی‌گردد' ?></option>
-            </select>
-            <label class="label" for="cancel-note-<?= e($cancelFieldId) ?>">یادداشت</label>
-            <textarea class="input" id="cancel-note-<?= e($cancelFieldId) ?>" name="note" form="<?= e($cancelFormId) ?>" rows="2" placeholder="یادداشت را بنویسید" data-reserve-cancel-note disabled></textarea>
-          </div>
-          <?php endif; ?>
+          <label class="appt-reserve-note">
+            <span class="label">یادداشت</span>
+            <textarea class="input" name="note" rows="2" maxlength="2000" placeholder="یادداشت را بنویسید"><?= e($staffNote) ?></textarea>
+          </label>
           <div class="appt-reserve-end">
-            <button type="button" class="btn btn-outline" data-reserve-cancel>لغو شده</button>
             <button type="button" class="btn btn-outline" data-reserve-edit>ویرایش</button>
           </div>
         </form>
-        <?php if ($canCancelReserve): ?>
-        <form class="appt-reserve-cancel-post" id="<?= e($cancelFormId) ?>" method="post" action="<?= e(url('/secretary/appointments')) ?>">
-          <?= csrf_field() ?>
-          <input type="hidden" name="action" value="cancel_patient">
-          <input type="hidden" name="appointment_id" value="<?= e($apptId) ?>">
-          <input type="hidden" name="next" value="<?= e($cardNext) ?>">
-        </form>
+        <?php
+          $pilotUpload = appointment_is_card_receipt_pilot($a) && $openHold
+              && ($a['status'] ?? '') === 'PENDING_PAYMENT' && (current_user()['role'] ?? '') === 'SECRETARY';
+          $receiptActions = staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay || $pilotUpload, ($stayTab !== '' ? $cardNext : $receiptNext), !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload, showMissingReceipt: false);
+        ?>
+        <?php if (trim($receiptActions) !== ''): ?>
+          <div class="appt-reserve-extras"><?= $receiptActions ?></div>
         <?php endif; ?>
-        <div class="appt-reserve-extras">
-          <?php $pilotActions = appointment_is_card_receipt_pilot($a) && $openHold; ?>
-          <?php if (!$pilotActions && $openHold && function_exists('appointment_hold_reject_form_html')): ?>
-            <?= appointment_hold_reject_form_html($a, $cardNext) ?>
-          <?php endif; ?>
-          <?php $pilotUpload = $pilotActions && ($a['status'] ?? '') === 'PENDING_PAYMENT' && (current_user()['role'] ?? '') === 'SECRETARY'; ?>
-          <?= staff_receipt_view_html($a['payment_id'] ?? null, $a['receipt_path'] ?? null, !$canConfirmPay || $pilotUpload, ($stayTab !== '' ? $cardNext : $receiptNext), !$canConfirmPay && (string) ($a['pay_status'] ?? '') !== 'PAID', $pilotUpload) ?>
-        </div>
-        <div class="appt-reserve-cancel">
-          <?= admin_appointment_delete_form($apptId, $cardNext) ?>
-        </div>
         <?php else: ?>
         <div class="appt-card-top">
           <div>
@@ -440,20 +419,11 @@ if (function_exists('secretary_room_picker_script')) {
 .appt-reserve-fact.is-open .appt-reserve-value{display:none}
 .appt-reserve-fact.is-open .appt-reserve-control{display:flex}
 .appt-reserve-note{display:flex;flex-direction:column;gap:.12rem;margin-top:.75rem}
-.appt-reserve-note .appt-reserve-value{white-space:pre-wrap;font-weight:650}
-.appt-reserve-note textarea{display:none}
-.appt-card--reserve.is-editing .appt-reserve-note .appt-reserve-value{display:none}
-.appt-card--reserve.is-editing .appt-reserve-note textarea{display:block}
 .appt-reserve-note .input{width:100%;margin-top:.25rem}
-.appt-reserve-cancel-fields{display:grid;gap:.35rem;margin-top:.75rem}
-.appt-reserve-cancel-fields .input{width:100%}
-.appt-reserve-cancel-fields .input:disabled{background:#ececec;color:#777;cursor:default;opacity:1}
-.appt-reserve-cancel-post{display:none}
-.appt-reserve-end{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;width:100%;margin-top:.75rem}
-.appt-reserve-end .btn{width:100%;min-height:2.6rem;justify-content:center}
-.appt-reserve-extras,.appt-reserve-cancel{display:none;margin-top:.65rem;padding-top:.65rem;border-top:1px solid var(--border,#d5ded9)}
+.appt-reserve-end{width:100%;margin-top:.75rem}
+.appt-reserve-end .btn{width:100%;min-height:2.6rem;justify-content:center;background:var(--bg-soft);color:var(--primary-dark)}
+.appt-reserve-extras{display:none;margin-top:.65rem;padding-top:.65rem;border-top:1px solid var(--border,#d5ded9)}
 .appt-card--reserve.is-editing .appt-reserve-extras{display:block}
-.appt-card--reserve.is-cancelling .appt-reserve-cancel{display:block}
 @media (max-width:640px){.appt-card--reserve .appt-card-top{flex-wrap:wrap}.appt-card--reserve .appt-reserve-facts{grid-template-columns:1fr;width:100%}}
 </style>
 <script>
@@ -463,66 +433,36 @@ if (function_exists('secretary_room_picker_script')) {
     card.setAttribute('data-reserve-bound', '1');
     var form = card.querySelector('.appt-reserve-save');
     var editBtn = card.querySelector('[data-reserve-edit]');
-    var cancelBtn = card.querySelector('[data-reserve-cancel]');
-    var note = form ? form.querySelector('textarea[name="note"]') : null;
-    var cancelForm = card.querySelector('.appt-reserve-cancel-post');
-    var cancelSide = card.querySelector('.appt-reserve-cancel-fields select[name="cancel_side"]');
-    var cancelNote = card.querySelector('[data-reserve-cancel-note]');
-    var statusSelect = form ? form.querySelector('select[name="reserve_status"]') : null;
+    if (!form || !editBtn) return;
+    var note = form.elements.namedItem('note');
+    var statusSelect = form.elements.namedItem('reserve_status');
     var statusChanged = false;
-    if (!form || !editBtn || !cancelBtn) return;
-    if (statusSelect) {
-      statusSelect.addEventListener('change', function () {
-        statusChanged = true;
-        if (statusSelect.value === 'cancelled' && cancelForm) {
-          if (cancelSide) cancelSide.disabled = false;
-          if (cancelNote) cancelNote.disabled = false;
-        } else if (!card.classList.contains('is-cancelling')) {
-          if (cancelSide) cancelSide.disabled = true;
-          if (cancelNote) cancelNote.disabled = true;
-        }
-      });
-    }
+    statusSelect.addEventListener('change', function () {
+      statusChanged = true;
+    });
+    note.addEventListener('input', function () {
+      if (!card.classList.contains('is-editing')) {
+        editBtn.textContent = note.value !== note.defaultValue ? 'ذخیره' : 'ویرایش';
+      }
+    });
     editBtn.addEventListener('click', function () {
       if (!card.classList.contains('is-editing')) {
+        if (note.value !== note.defaultValue) {
+          form.elements.namedItem('action').value = 'save_reservation_note';
+          form.requestSubmit();
+          return;
+        }
         card.classList.add('is-editing');
         editBtn.textContent = 'ذخیره';
-        if (note) note.disabled = false;
         var statusFact = card.querySelector('.appt-reserve-fact[data-edit="status"]');
         if (statusFact) statusFact.classList.add('is-open');
         return;
       }
-      if (statusSelect && statusSelect.value === 'cancelled') {
-        if (!cancelForm) return;
-        if (cancelSide) cancelSide.disabled = false;
-        if (cancelNote) cancelNote.disabled = false;
-        if (cancelForm.reportValidity()) cancelForm.requestSubmit();
-        return;
-      }
       // The old request/review states are displayed under the temporary choice;
       // preserve the underlying status if the secretary edited other fields only.
-      if (statusSelect && !statusChanged && ['review', 'request'].includes(statusSelect.dataset.existingStatus)) {
-        statusSelect.disabled = true;
-      }
-      form.submit();
-    });
-    cancelBtn.addEventListener('click', function () {
-      if (!cancelForm) {
-        card.classList.toggle('is-cancelling');
-        return;
-      }
-      if (!card.classList.contains('is-cancelling')) {
-        card.classList.add('is-cancelling');
-        if (cancelSide) cancelSide.disabled = false;
-        if (cancelNote) {
-          cancelNote.disabled = false;
-          cancelNote.focus();
-        }
-        return;
-      }
-      if (cancelSide) cancelSide.disabled = false;
-      if (cancelNote) cancelNote.disabled = false;
-      cancelForm.submit();
+      statusSelect.disabled = !statusChanged && ['review', 'request'].includes(statusSelect.dataset.existingStatus);
+      form.elements.namedItem('action').value = 'save_reservation_details';
+      form.requestSubmit();
     });
     card.querySelectorAll('.appt-reserve-fact[data-edit]').forEach(function (fact) {
       fact.addEventListener('click', function (event) {

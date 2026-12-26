@@ -1374,7 +1374,7 @@ function staff_receipt_user_can_view(PDO $pdo, array $user, string $paymentId): 
     return (bool) $ws->fetch();
 }
 
-function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool $canUpload = false, ?string $next = null, bool $canConfirm = false, bool $pilotUpload = false): string
+function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool $canUpload = false, ?string $next = null, bool $canConfirm = false, bool $pilotUpload = false, bool $showMissingReceipt = true): string
 {
     if (!$paymentId) {
         return '';
@@ -1388,7 +1388,7 @@ function staff_receipt_view_html(?string $paymentId, ?string $receiptPath, bool 
         ?>
         <a class="btn btn-outline btn-sm" href="<?= e(url('/staff/receipt?id=' . $paymentId)) ?>" target="_blank" rel="noopener">مشاهده فیش</a>
         <?php
-    } else {
+    } elseif ($showMissingReceipt) {
         ?>
         <span class="muted" style="font-size:.8rem">فیش ثبت نشده</span>
         <?php
