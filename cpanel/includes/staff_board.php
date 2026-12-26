@@ -304,7 +304,7 @@ function staff_board_render(PDO $pdo, array $user, array $opts = []): string
         <div>
           <p class="staff-board-kicker">همکاری منشی‌ها</p>
           <h1>یادداشت مشترک</h1>
-          <p class="muted staff-board-lead">نکته‌های کاری را اینجا بنویسید تا همکار هم ببیند.</p>
+          <p class="muted staff-board-lead">نکته‌های کاری را با همکاران به اشتراک بزارید</p>
         </div>
         <div class="staff-board-stats" aria-live="polite">
           <span><strong id="staff-board-count-open"><?= e(to_fa_digits((string) $counts['open'])) ?></strong> باز</span>
