@@ -284,6 +284,7 @@ $showDeleteAll = !empty($appointmentsDeskAdminTools);
 .appt-desk-tools { justify-content: space-between; }
 .appt-delete-trigger { color: var(--danger); }
 .appt-delete-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; }
+.appt-delete-dialog [data-delete-captcha]:not([hidden]) ~ .appt-delete-actions { margin-top: .5rem; }
 .appt-delete-dialog [data-delete-status]:empty { display: none; }
 .binder-tab-unpaid { background-color: #f3c4c4; color: #6a1f1f; }
 .binder-tab-unpaid.is-active { color: #b33a3a; }
