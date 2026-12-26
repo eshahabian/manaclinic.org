@@ -27,6 +27,8 @@
 .learning-episode{display:flex;align-items:center;gap:1.5rem;padding:1.5rem;border:1px solid var(--line);border-radius:20px;background:var(--card);text-decoration:none;color:var(--fg)}
 .learning-episode-number{font-size:.85rem;white-space:nowrap;color:var(--primary);background:var(--bg-soft);padding:.7rem 1rem;border-radius:12px}
 .learning-episode h3{font-size:1.1rem;margin:0;line-height:1.9}.learning-episode p{color:var(--muted);margin:.4rem 0;font-size:.85rem}
+.learning-episode>div{flex:1;min-width:0}
+.learning-episode>.learning-status{margin-inline-start:auto;flex:0 0 auto;white-space:nowrap;text-align:left}
 .learning-episode .learning-link{margin-inline-start:auto;white-space:nowrap;font-size:.85rem}
 .learning-card-action{display:flex;align-items:center;gap:1rem;margin-inline-start:auto}
 .learning-episode:has(.learning-card-action-with-image){min-height:156px}
@@ -46,4 +48,4 @@
 .schema-contents{display:flex;flex-wrap:wrap;gap:.6rem;margin:2rem 0}.schema-contents a{padding:.35rem .85rem;border:1px solid var(--line);border-radius:10px;color:var(--primary);text-decoration:none;font-size:.85rem}
 .schema-lesson section{margin-block:2.5rem;scroll-margin-top:8rem}.schema-lesson h2{font-size:1.35rem;line-height:1.8}.schema-lesson li{margin-block:.6rem}.schema-lesson section a{color:var(--primary)}
 .schema-lesson details{padding:1rem;border-bottom:1px solid var(--line)}.schema-lesson summary{cursor:pointer;font-weight:600}.schema-lesson details p{color:var(--muted)}.schema-sources{font-size:.85rem;overflow-wrap:anywhere}
-@media(max-width:700px){.learning-series-card{grid-template-columns:minmax(0,1fr)}.learning-latest{gap:1rem;padding:1rem}.learning-latest>img{width:32%}.learning-episode{flex-wrap:wrap;gap:.8rem;padding:1.2rem}.learning-episode>div{flex:1;min-width:12rem}.learning-episode .learning-link{margin-inline-start:0;width:100%}.learning-card-copy{padding:1rem 1.2rem}}
+@media(max-width:700px){.learning-series-card{grid-template-columns:minmax(0,1fr)}.learning-latest{gap:1rem;padding:1rem}.learning-latest>img{width:32%}.learning-episode{flex-wrap:wrap;gap:.8rem;padding:1.2rem}.learning-episode>div{flex:1;min-width:12rem}.learning-episode>.learning-status{width:100%;margin-inline-start:0}.learning-episode .learning-link{margin-inline-start:0;width:100%}.learning-card-copy{padding:1rem 1.2rem}}

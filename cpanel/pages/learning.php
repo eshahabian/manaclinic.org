@@ -14,7 +14,7 @@ if ($seriesSlug !== null && $series === null) {
 $pageTitle = $series['title'] ?? 'یادگیری با مانا';
 $pageDescription = $series['description'] ?? 'آرشیو مجموعه‌های آموزشی مانا؛ درس‌های هفتگی Couples Therapy، شناخت طرح‌واره‌ها و آموزش‌های دیگر، به تفکیک مجموعه، فصل و قسمت.';
 $pageCanonical = url('/learn' . ($seriesSlug !== null ? '/' . $seriesSlug : ''));
-$pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261129size216">';
+$pageHead = '<link rel="stylesheet" href="' . e(url('/assets/css/learning.css')) . '?v=20261227dates">';
 $learningViewCounts = $series !== null ? mana_learning_views($pdo, current_user()) : null;
 $publicLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series) : [];
 $allLessons = $series !== null ? mana_learning_lessons($seriesSlug, $series, false) : [];
@@ -71,7 +71,7 @@ ob_start();
       <h2 id="season-title-<?= (int) $number ?>"><?= e($season['title']) ?></h2>
       <ol class="learning-episodes">
       <?php foreach ($allLessons as $lesson): if ($lesson['season'] !== $number) continue; $lessonPublic = mana_learning_lesson_public($lesson); ?>
-        <li><?php if ($lessonPublic): ?><a class="learning-episode" href="<?= e(url($lesson['path'])) ?>"><?php else: ?><div class="learning-episode"><?php endif; ?><span class="learning-episode-number"><?= e($lesson['label']) ?></span><div><h3><?= e($lesson['title']) ?></h3><p><?= e($lesson['summary']) ?></p><?php if ($lessonPublic): ?><span class="learning-status"><?= e($lesson['format']) ?></span><?= mana_learning_view_badge($learningViewCounts, $lesson['path']) ?><?php else: ?><span class="learning-status"><?= e(mana_learning_publish_label((string) $lesson['publish_at'])) ?></span><?php endif; ?></div><?php if ($lessonPublic): ?><?= mana_learning_card_action($lesson, 'خواندن درس ←') ?><?php endif; ?><?php if ($lessonPublic): ?></a><?php else: ?></div><?php endif; ?></li>
+        <li><?php if ($lessonPublic): ?><a class="learning-episode" href="<?= e(url($lesson['path'])) ?>"><?php else: ?><div class="learning-episode"><?php endif; ?><span class="learning-episode-number"><?= e($lesson['label']) ?></span><div><h3><?= e($lesson['title']) ?></h3><p><?= e($lesson['summary']) ?></p><?php if ($lessonPublic): ?><span class="learning-status"><?= e($lesson['format']) ?></span><?= mana_learning_view_badge($learningViewCounts, $lesson['path']) ?><?php endif; ?></div><?php if ($lessonPublic): ?><?= mana_learning_card_action($lesson, 'خواندن درس ←') ?><?php else: ?><span class="learning-status"><?= e(mana_learning_publish_label((string) $lesson['publish_at'])) ?></span><?php endif; ?><?php if ($lessonPublic): ?></a><?php else: ?></div><?php endif; ?></li>
       <?php endforeach; ?>
       </ol>
     </section>
