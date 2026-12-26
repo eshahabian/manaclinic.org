@@ -44,6 +44,7 @@ $reservations = [];
 $done = [];
 $cancelled = [];
 $unpaid = [];
+$unpaidSince = jalali_ymd(1405, 10, 1);
 $now = time();
 foreach ($rows as $row) {
     $status = (string) ($row['status'] ?? '');
@@ -63,10 +64,17 @@ foreach ($rows as $row) {
     } else {
         $upcoming[] = $row;
     }
-    if (in_array($status, ['CONFIRMED', 'COMPLETED'], true) && (string) ($row['pay_status'] ?? '') !== 'PAID') {
+    if (in_array($status, ['CONFIRMED', 'COMPLETED'], true)
+        && (string) ($row['pay_status'] ?? '') !== 'PAID'
+        && substr((string) ($row['starts_at'] ?? ''), 0, 10) >= $unpaidSince) {
         $unpaid[] = $row;
     }
 }
+$currentMonth = jalali_current_month_meta();
+$monthCount = static fn(array $appointments): int => count(
+    appointments_in_jalali_month($appointments, $currentMonth['year'], $currentMonth['month'])
+);
+$countTitle = 'تعداد نوبت‌ها در ' . $currentMonth['label'];
 usort($reservations, static fn(array $a, array $b): int => strcmp((string) ($a['starts_at'] ?? ''), (string) ($b['starts_at'] ?? '')));
 usort($upcoming, static fn(array $a, array $b): int => strcmp((string) $a['starts_at'], (string) $b['starts_at']));
 usort($done, static fn(array $a, array $b): int => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
@@ -165,23 +173,23 @@ ob_start();
       نوبت جدید
     </button>
     <button type="button" class="binder-tab binder-tab-reservations<?= $binderInitial === 'reservations' ? ' is-active' : '' ?>" role="tab" data-binder-tab="reservations" data-binder-tone="reservations" aria-selected="<?= $binderInitial === 'reservations' ? 'true' : 'false' ?>">
-      لیست رزرو <span class="binder-tab-count"><?= count($filterActive ? $reservationsFiltered : $reservations) ?></span>
+      لیست رزرو <span class="binder-tab-count" title="<?= e($countTitle) ?>"><?= $monthCount($reservations) ?></span>
       <?= in_array(true, array_column($reservationsFiltered, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-appts<?= $binderInitial === 'upcoming' ? ' is-active' : '' ?>" role="tab" data-binder-tab="upcoming" data-binder-tone="appts" aria-selected="<?= $binderInitial === 'upcoming' ? 'true' : 'false' ?>">
-      نوبت‌های پیش‌رو <span class="binder-tab-count"><?= count($filterActive ? $upcomingFiltered : $upcoming) ?></span>
+      نوبت‌های پیش‌رو <span class="binder-tab-count" title="<?= e($countTitle) ?>"><?= $monthCount($upcoming) ?></span>
       <?= in_array(true, array_column($upcomingFiltered, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-archive<?= $binderInitial === 'done' ? ' is-active' : '' ?>" role="tab" data-binder-tab="done" data-binder-tone="archive" aria-selected="<?= $binderInitial === 'done' ? 'true' : 'false' ?>">
-      نوبت‌های انجام‌شده <span class="binder-tab-count"><?= count($doneFiltered) ?></span>
+      نوبت‌های انجام‌شده <span class="binder-tab-count" title="<?= e($countTitle) ?>"><?= $monthCount($done) ?></span>
       <?= in_array(true, array_column($doneFiltered, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-cancelled<?= $binderInitial === 'cancelled' ? ' is-active' : '' ?>" role="tab" data-binder-tab="cancelled" data-binder-tone="cancelled" aria-selected="<?= $binderInitial === 'cancelled' ? 'true' : 'false' ?>">
-      نوبت‌های لغو شده <span class="binder-tab-count"><?= count($cancelledFiltered) ?></span>
+      نوبت‌های لغو شده <span class="binder-tab-count" title="<?= e($countTitle) ?>"><?= $monthCount($cancelled) ?></span>
       <?= in_array(true, array_column($cancelledFiltered, '_shared_note_unread'), true) ? appointment_shared_note_dot() : '' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-unpaid<?= $binderInitial === 'unpaid' ? ' is-active' : '' ?>" role="tab" data-binder-tab="unpaid" data-binder-tone="unpaid" aria-selected="<?= $binderInitial === 'unpaid' ? 'true' : 'false' ?>">
-      نوبت‌های پرداخت‌نشده <span class="binder-tab-count"><?= count($filterActive ? $unpaidFiltered : $unpaid) ?></span>
+      نوبت‌های پرداخت‌نشده <span class="binder-tab-count" title="<?= e($countTitle) ?>"><?= $monthCount($unpaid) ?></span>
     </button>
   </div>
   <div class="binder-body">
@@ -255,7 +263,7 @@ ob_start();
       <?php endif; ?>
     </section>
     <section class="binder-panel<?= $binderInitial === 'unpaid' ? ' is-active' : '' ?>" data-binder-panel="unpaid" role="tabpanel"<?= $binderInitial === 'unpaid' ? '' : ' hidden' ?>>
-      <p class="muted" style="margin:0 0 .85rem;font-size:.9rem">نوبت‌های رزرو نهایی یا انجام‌شده که هنوز پرداخت نشده‌اند.</p>
+      <p class="muted" style="margin:0 0 .85rem;font-size:.9rem">نوبت‌های رزرو نهایی یا انجام‌شده از <?= e(to_jalali_label($unpaidSince)) ?> به بعد که هنوز پرداخت نشده‌اند.</p>
       <?= appointment_search_form_html($deskAction, 'unpaid', $searchQ, $searchDay, $searchJalali, $filterActive, 'un', 'نام مراجعه‌کننده یا درمانگر…', appointment_search_name_choices($unpaid)) ?>
       <?php if ($filterActive): ?>
         <p class="muted" style="margin:0 0 .85rem;font-size:.85rem">
