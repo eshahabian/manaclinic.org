@@ -6,7 +6,7 @@ function group_panel_nav(array $nav, array $sections): array
 {
     $links = [];
     foreach ($nav as $item) {
-        if (isset($item['href'])) {
+        if (isset($item['href']) && !site_message_page_hidden($item['href'])) {
             $links[$item['href']] = $item;
         }
     }

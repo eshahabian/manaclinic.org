@@ -86,6 +86,10 @@ function doctor_nav(): array
     if ($pdo instanceof PDO && ($deskUser['role'] ?? '') === 'DOCTOR' && meeting_minutes_can_read($pdo, $deskUser)) {
         $nav[] = ['type' => 'link', 'href' => '/doctor/meeting-minutes', 'label' => 'صورت جلسه'];
     }
+    require_once __DIR__ . '/staff_board.php';
+    if (($deskUser['role'] ?? '') === 'DOCTOR' && staff_board_can_access($deskUser)) {
+        $nav[] = ['type' => 'link', 'href' => '/doctor/staff-board', 'label' => 'یادداشت مشترک'];
+    }
     if ($deskUser && function_exists('clinic_rooms_user_allowed') && clinic_rooms_user_allowed($deskUser) && (string) ($deskUser['role'] ?? '') === 'DOCTOR') {
         $nav[] = ['type' => 'link', 'href' => '/admin/rooms', 'label' => 'اتاق‌ها'];
         $nav[] = ['type' => 'link', 'href' => '/admin/outreach', 'label' => 'مراجعه‌کنندگان قدیمی'];
@@ -181,9 +185,9 @@ function doctor_nav(): array
         if (sms_settings_allowed(current_user())) $tail[]=['type'=>'link','href'=>'/admin/sms-settings','label'=>'تنظیمات پیامک'];
     }
     return group_panel_nav(array_merge($nav, $tail), [
-        'اصلی' => ['/doctor/consult-requests', '/doctor/feedback', '/doctor/therapy', '/doctor/path', '/doctor/meeting-minutes'],
+        'اصلی' => ['/doctor/consult-requests', '/doctor/feedback', '/doctor/therapy', '/doctor/path', '/doctor/meeting-minutes', '/doctor/staff-board', '/video-call'],
         'نوبت‌ها و مراجعه‌کنندگان' => ['/doctor/appointments', '/doctor/appointment-history', '/doctor/availability', '/secretary/patients', '/doctor/patients', '/admin/outreach'],
-        'پیام‌ها و اعلان‌ها' => ['/doctor/staff-messages', '/doctor/notifications', '/video-call'],
+        'پیام‌ها و اعلان‌ها' => ['/doctor/staff-messages', '/doctor/notifications'],
         'منشی‌ها' => ['/doctor/secretary-messages', '/doctor/staff-hours', '/doctor/secretary-tasks'],
         'محتوا' => ['/doctor/articles', '/doctor/workshops', '/staff/excel-reports'],
         'مدیریت' => ['/secretary/therapists', '/admin/rooms', '/doctor/payouts', '/doctor/petty-cash'],

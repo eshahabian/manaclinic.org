@@ -11,7 +11,10 @@ function clinic_excel_reports_allowed(?array $user): bool
     }
     $role = (string) ($user['role'] ?? '');
     $username = strtolower(trim((string) ($user['username'] ?? '')));
-    if ($role === 'SECRETARY' || $username === 'eshahabian') {
+    if ($role === 'SECRETARY') {
+        return false;
+    }
+    if ($username === 'eshahabian') {
         return true;
     }
     // Atieh's account ID is recorded in the clinic's verified account audit.

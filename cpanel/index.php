@@ -135,6 +135,11 @@ require_once __DIR__ . '/includes/consult_requests.php';
 
 $pdo = db_connect($config);
 
+if ($method === 'GET' && site_message_page_hidden($path)) {
+    header('Cache-Control: private, no-store');
+    redirect(panel_href_for(require_login()) ?? '/');
+}
+
 // برنامه کارکنان خودش جدول‌هایش را می‌سازد. این بلوک روی هر کلیک،
 // ALTER و اسکن‌های سایت را هم اجرا می‌کرد و بخش بعد دیر باز می‌شد.
 // بعد از یک‌بار بوت موفق، تا عوض شدن نسخهٔ schema_boot دیگر SHOW COLUMNS نمی‌زند.

@@ -8,8 +8,11 @@ require_once __DIR__ . '/../../includes/workshops.php';
 $ctx = require_doctor_profile($pdo);
 $doctorId = (string) $ctx['profile']['id'];
 $userId = doctor_notification_user_id($ctx);
+$showMessages = site_messages_visible();
 
-ensure_assistant_schema($pdo);
+if ($showMessages) {
+    ensure_assistant_schema($pdo);
+}
 ensure_workshop_schema($pdo);
 
 if (!function_exists('appointment_ensure_room_schema') && is_file(__DIR__ . '/../../includes/appointment_session.php')) {
@@ -96,36 +99,35 @@ $ymdRenderDash = static function (array $list): void {
     echo '</ul>';
 };
 
-// گفتگوهای دستیار
-$intakeRows = $pdo->query("
-  SELECT s.id, s.sent_at, s.ai_summary, s.intake_text, s.patient_id, u.name AS patient_name
-  FROM assistant_sessions s
-  LEFT JOIN users u ON u.id = s.patient_id
-  WHERE s.status = 'SENT'
-    AND s.sent_at IS NOT NULL
-    AND (s.patient_id IS NULL OR s.patient_id = '')
-  ORDER BY s.sent_at DESC
-  LIMIT 5
-")->fetchAll();
+if ($showMessages) {
+    $intakeRows = $pdo->query("
+      SELECT s.id, s.sent_at, s.ai_summary, s.intake_text, s.patient_id, u.name AS patient_name
+      FROM assistant_sessions s
+      LEFT JOIN users u ON u.id = s.patient_id
+      WHERE s.status = 'SENT'
+        AND s.sent_at IS NOT NULL
+        AND (s.patient_id IS NULL OR s.patient_id = '')
+      ORDER BY s.sent_at DESC
+      LIMIT 5
+    ")->fetchAll();
+    $intakeTotal = (int) $pdo->query("
+      SELECT COUNT(*) FROM assistant_sessions
+      WHERE status='SENT' AND sent_at IS NOT NULL
+        AND (patient_id IS NULL OR patient_id = '')
+    ")->fetchColumn();
 
-$intakeTotal = (int) $pdo->query("
-  SELECT COUNT(*) FROM assistant_sessions
-  WHERE status='SENT' AND sent_at IS NOT NULL
-    AND (patient_id IS NULL OR patient_id = '')
-")->fetchColumn();
-
-// اعلان‌ها — جداسازی دستیار از بقیه
-$allNotifs = fetch_notifications($pdo, $userId, 20);
-$aiNotifs = [];
-$otherNotifs = [];
-foreach ($allNotifs as $n) {
-    if (notification_is_assistant($n)) {
-        $aiNotifs[] = $n;
-    } elseif (!notification_is_staff_copy($n) && notification_kind($n) !== 'handover') {
-        $otherNotifs[] = $n;
+    $allNotifs = fetch_notifications($pdo, $userId, 20);
+    $aiNotifs = [];
+    $otherNotifs = [];
+    foreach ($allNotifs as $n) {
+        if (notification_is_assistant($n)) {
+            $aiNotifs[] = $n;
+        } elseif (!notification_is_staff_copy($n) && notification_kind($n) !== 'handover') {
+            $otherNotifs[] = $n;
+        }
     }
+    $unreadCount = count_unread_notifications($pdo, $userId);
 }
-$unreadCount = count_unread_notifications($pdo, $userId);
 
 // کارگاه‌های خودم
 $wsStmt = $pdo->prepare("
@@ -158,18 +160,20 @@ ob_start();
       <p class="muted">خلاصه کار — نوبت منشی و رزرو آنلاین اینجاست. از تب نوبت‌ها سال، ماه و روز را جدا کنید.</p>
       <p style="margin:.65rem 0 0"><a class="btn btn-primary btn-sm" href="<?= e(url('/doctor/path')) ?>">اتاق ذهن</a></p>
     </div>
-    <?php if ($unreadCount > 0): ?>
+    <?php if ($showMessages && $unreadCount > 0): ?>
       <span class="badge doctor-dash-badge"><?= (int) $unreadCount ?> پیام خوانده‌نشده</span>
     <?php endif; ?>
   </header>
 
   <div class="panel doctor-dash-tile" data-dash-tabs>
     <div class="doctor-dash-tabs" role="tablist" aria-label="بخش‌های پنل">
+      <?php if ($showMessages): ?>
       <button type="button" class="doctor-dash-tab is-active" role="tab" id="dash-tab-ai" aria-controls="dash-panel-ai" aria-selected="true" data-tab="ai">
         گفتگوها و پیام‌ها
         <span class="doctor-dash-tab-count"><?= (int) $intakeTotal ?></span>
       </button>
-      <button type="button" class="doctor-dash-tab" role="tab" id="dash-tab-appts" aria-controls="dash-panel-appts" aria-selected="false" data-tab="appts">
+      <?php endif; ?>
+      <button type="button" class="doctor-dash-tab<?= $showMessages ? '' : ' is-active' ?>" role="tab" id="dash-tab-appts" aria-controls="dash-panel-appts" aria-selected="<?= $showMessages ? 'false' : 'true' ?>" data-tab="appts">
         نوبت‌ها
         <span class="doctor-dash-tab-count"><?= (int) $apptTotal ?></span>
       </button>
@@ -180,6 +184,7 @@ ob_start();
     </div>
 
     <div class="doctor-dash-panels">
+    <?php if ($showMessages): ?>
     <!-- ۱) پیام‌ها و هوش مصنوعی -->
     <section class="doctor-dash-panel is-active" id="dash-panel-ai" role="tabpanel" aria-labelledby="dash-tab-ai" data-panel="ai">
       <div class="doctor-dash-card-head">
@@ -280,9 +285,10 @@ ob_start();
         </form>
       <?php endif; ?>
     </section>
+    <?php endif; ?>
 
     <!-- ۲) نوبت‌ها -->
-    <section class="doctor-dash-panel" id="dash-panel-appts" role="tabpanel" aria-labelledby="dash-tab-appts" data-panel="appts" hidden>
+    <section class="doctor-dash-panel<?= $showMessages ? '' : ' is-active' ?>" id="dash-panel-appts" role="tabpanel" aria-labelledby="dash-tab-appts" data-panel="appts"<?= $showMessages ? ' hidden' : '' ?>>
       <div class="doctor-dash-card-head">
         <div>
           <p class="doctor-dash-kicker">زمان‌بندی</p>

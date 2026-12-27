@@ -565,7 +565,7 @@ function panel_href_for(?array $user): ?string
     }
     return match ($user['role']) {
         'ADMIN' => '/admin',
-        'DOCTOR' => '/doctor/notifications',
+        'DOCTOR' => site_messages_visible() ? '/doctor/notifications' : '/doctor/appointments',
         'SECRETARY' => '/secretary/board',
         'ACCOUNTANT' => '/accountant',
         'PATIENT' => '/dashboard/path',

@@ -5,6 +5,8 @@ require_once __DIR__ . '/view.php';
 
 function secretary_nav(): array
 {
+    require_once __DIR__ . '/clinic_excel_reports.php';
+    $user = current_user();
     $nav = [
         [
             'href' => '/secretary/messages',
@@ -24,14 +26,16 @@ function secretary_nav(): array
         ['href' => '/secretary/therapists', 'label' => 'درمانگرها'],
         ['href' => '/secretary/complaints', 'label' => 'انتقادات و پیشنهادات'],
         ['href' => '/secretary/petty-cash', 'label' => 'تنخواه'],
-        ['href' => '/staff/excel-reports', 'label' => 'خروجی اکسل'],
         ['href' => '/admin/rooms', 'label' => 'اتاق‌ها'],
         ['href' => '/secretary/patients', 'label' => 'مراجعه‌کنندگان'],
     ];
     if (!function_exists('patient_wallet_paused') || !patient_wallet_paused()) {
         $nav[] = ['href' => '/secretary/balances', 'label' => 'بدهکاران و بستانکاران'];
     }
-    if ((current_user()['role'] ?? '') === 'SECRETARY') {
+    if (clinic_excel_reports_allowed($user)) {
+        $nav[] = ['href' => '/staff/excel-reports', 'label' => 'خروجی اکسل'];
+    }
+    if (($user['role'] ?? '') === 'SECRETARY') {
         $nav[] = ['href' => '/secretary/meeting-minutes', 'label' => 'صورت جلسه'];
     }
     $nav = array_merge($nav, [
@@ -46,9 +50,8 @@ function secretary_nav(): array
         $nav[] = $videoLink;
     }
     return group_panel_nav($nav, [
-        'اصلی' => ['/secretary/consult-requests', '/secretary/complaints', '/secretary/meeting-minutes'],
+        'اصلی' => ['/secretary/consult-requests', '/secretary/complaints', '/secretary/meeting-minutes', '/secretary/board', '/secretary/messages', '/video-call'],
         'نوبت‌ها و مراجعه‌کنندگان' => ['/secretary/appointments', '/secretary/patients'],
-        'پیام‌ها و یادداشت‌ها' => ['/secretary/messages', '/secretary/board', '/video-call'],
         'محتوا' => ['/secretary/articles', '/secretary/workshops', '/staff/excel-reports'],
         'مدیریت' => ['/secretary/therapists', '/admin/rooms', '/secretary/secretary-tasks', '/secretary/balances', '/secretary/petty-cash'],
         'تنظیمات' => ['/change-password'],

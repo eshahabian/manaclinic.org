@@ -88,7 +88,7 @@ function admin_nav(): array {
         ],
     ]);
     $nav = array_merge($nav, [
-        ['href' => '/secretary/messages', 'label' => 'پنل منشی'],
+        ['href' => '/secretary/board', 'label' => 'پنل منشی'],
         ['href' => '/admin/secretary-messages', 'label' => 'پیام منشی‌ها', 'badge' => function_exists('secretary_to_admin_unread_count') && $pdo instanceof PDO ? secretary_to_admin_unread_count($pdo) : 0],
         ['href' => '/admin/staff-board', 'label' => 'یادداشت مشترک منشی‌ها'],
         ['href' => '/admin/staff-hours', 'label' => 'ساعت کاری منشی‌ها'],
@@ -133,10 +133,10 @@ function admin_nav(): array {
     }
 
     return group_panel_nav($nav, [
-        'اصلی' => ['/admin', '/admin/consult-requests', '/admin/feedback', '/dashboard/appointments', '/dashboard/path', '/dashboard/wallet'],
+        'اصلی' => ['/admin', '/admin/consult-requests', '/admin/feedback', '/dashboard/appointments', '/dashboard/path', '/dashboard/wallet', '/video-call'],
         'نوبت‌ها و مراجعه‌کنندگان' => ['/admin/appointments', '/doctor/appointments', '/doctor/availability', '/doctor/patients', '/admin/outreach'],
-        'پیام‌ها و اعلان‌ها' => ['/admin/staff-messages', '/doctor/staff-messages', '/doctor/notifications', '/video-call'],
-        'منشی‌ها' => ['/secretary/messages', '/admin/secretary-messages', '/admin/staff-board', '/admin/staff-hours', '/admin/secretary-tasks'],
+        'پیام‌ها و اعلان‌ها' => ['/admin/staff-messages', '/doctor/staff-messages', '/doctor/notifications'],
+        'منشی‌ها' => ['/secretary/board', '/admin/secretary-messages', '/admin/staff-board', '/admin/staff-hours', '/admin/secretary-tasks'],
         'محتوا' => ['/admin/articles', '/doctor/articles', '/doctor/workshops', '/admin/workshop-file-log', '/staff/excel-reports'],
         'مدیریت' => ['/admin/doctors', '/secretary/therapists', '/admin/rooms', '/admin/users', '/admin/users-disabled', '/admin/messengers', '/admin/mail', '/admin/gateway'],
         'پیامک' => ['/admin/sms-test', '/admin/sms-broadcast', '/admin/sms-notify', '/admin/sms-doctor-digest', '/admin/sms-settings'],

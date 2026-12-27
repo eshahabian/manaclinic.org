@@ -44,7 +44,7 @@ function patient_nav(): array
     $nav[] = ['href' => '/dashboard/profile', 'label' => 'پروفایل'];
     // تماس مانا از منوی مراجعه‌کننده حذف شده؛ فقط روی نوبت آنلاین (۱۵ دقیقه قبل) دیده می‌شود.
 
-    return $nav;
+    return array_values(array_filter($nav, static fn(array $item): bool => !site_message_page_hidden($item['href'])));
 }
 
 function patient_nav_is_active(string $href, string $currentPath, bool $exact = false): bool

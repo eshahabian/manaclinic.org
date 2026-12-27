@@ -8,6 +8,21 @@ function e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function site_messages_visible(): bool
+{
+    return false;
+}
+
+function site_message_page_hidden(string $path): bool
+{
+    return !site_messages_visible() && in_array($path, [
+        '/admin/messages', '/admin/staff-messages', '/admin/secretary-messages', '/admin/mentions',
+        '/doctor/notifications', '/doctor/staff-messages', '/doctor/secretary-messages', '/doctor/mentions',
+        '/secretary/messages', '/secretary/colleague-messages', '/secretary/profile', '/secretary/mentions',
+        '/dashboard/messages', '/dashboard/mentions',
+    ], true);
+}
+
 function password_min_length(): int
 {
     return 7;
