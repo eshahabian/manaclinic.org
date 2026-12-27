@@ -85,6 +85,20 @@ function ensure_users_gender_schema(PDO $pdo): void
     $ready = true;
 }
 
+function user_gender_options(): array
+{
+    return ['male' => 'آقا', 'female' => 'خانم'];
+}
+
+function user_gender_options_html(string $current = ''): string
+{
+    $html = '<option value="">ثبت نشده</option>';
+    foreach (user_gender_options() as $value => $label) {
+        $html .= '<option value="' . e($value) . '"' . ($current === $value ? ' selected' : '') . '>' . e($label) . '</option>';
+    }
+    return $html;
+}
+
 /** نام‌هایی که ثبت‌نام عمومی نباید بسازد؛ ارتقای نقش روی همین نام‌هاست */
 function registration_username_reserved(string $username): bool
 {

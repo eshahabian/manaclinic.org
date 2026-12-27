@@ -58,6 +58,10 @@ $secretaryPatientHint = $secretaryPatientHint ?? 'مراجعه‌کننده با
         <label class="label" for="new_phone">موبایل</label>
         <input class="input" name="new_phone" id="new_phone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="مثلاً 0912... یا +1..." title="شماره ایران یا بین‌المللی" required>
       </div>
+      <div>
+        <label class="label" for="new_gender">جنسیت</label>
+        <select class="input" name="new_gender" id="new_gender"><?= user_gender_options_html() ?></select>
+      </div>
       <div style="grid-column:1/-1">
         <label class="label" for="new_username">نام کاربری</label>
         <div style="display:flex;gap:.5rem;align-items:stretch">

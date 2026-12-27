@@ -45,6 +45,10 @@ require_once __DIR__ . '/user_referral.php';
         </div>
       <?php endforeach; ?>
       <div>
+        <label class="label" for="<?= e($memberProfilePrefix) ?>-gender">جنسیت</label>
+        <select class="input" id="<?= e($memberProfilePrefix) ?>-gender" name="new_gender"><?= user_gender_options_html() ?></select>
+      </div>
+      <div>
         <label class="label" for="<?= e($memberProfilePrefix) ?>-phone">موبایل</label>
         <input class="input" id="<?= e($memberProfilePrefix) ?>-phone" name="new_phone" dir="ltr" inputmode="tel" autocomplete="tel" required>
       </div>

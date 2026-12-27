@@ -202,6 +202,7 @@ ob_start();
     <thead>
       <tr>
         <th>نام</th>
+        <th>جنسیت</th>
         <th>درمانگر</th>
         <th>معرف</th>
         <th>موبایل</th>
@@ -250,6 +251,18 @@ ob_start();
                 <?php if (!$isUser): ?><span class="muted patient-no-account">بدون حساب</span><?php endif; ?>
               <?php endif; ?>
             </div>
+          </td>
+          <td>
+            <?php $accountGender = (string) ($u['gender'] ?? ''); ?>
+            <?php if ($isUser && $isPatient && ($user['role'] ?? '') === 'SECRETARY'): ?>
+              <select class="input" name="patient_gender" form="<?= e($formId) ?>" aria-label="جنسیت" style="min-width:6.5rem;padding:.35rem .5rem;font-size:.85rem">
+                <?= user_gender_options_html($accountGender) ?>
+              </select>
+            <?php elseif ($isUser): ?>
+              <?= e(user_gender_options()[$accountGender] ?? 'ثبت نشده') ?>
+            <?php else: ?>
+              <span class="muted">—</span>
+            <?php endif; ?>
           </td>
           <?php if ($isUser): ?>
           <td>
@@ -328,7 +341,7 @@ ob_start();
         </tr>
       <?php endforeach; ?>
       <?php if (!$accountUsers): ?>
-        <tr><td colspan="6" class="muted" style="text-align:center;padding:1.2rem">مراجعه‌کننده‌ای نیست.</td></tr>
+        <tr><td colspan="7" class="muted" style="text-align:center;padding:1.2rem">مراجعه‌کننده‌ای نیست.</td></tr>
       <?php endif; ?>
     </tbody>
   </table>
@@ -431,6 +444,10 @@ ob_start();
           <label class="label" for="act_phone">موبایل</label>
           <input class="input" name="new_phone" id="act_phone" dir="ltr" inputmode="tel" required>
         </div>
+        <div>
+          <label class="label" for="act_gender">جنسیت</label>
+          <select class="input" name="new_gender" id="act_gender"><?= user_gender_options_html() ?></select>
+        </div>
         <div style="grid-column:1/-1">
           <label class="label" for="act_username">نام کاربری</label>
           <div style="display:flex;gap:.5rem">
@@ -487,7 +504,7 @@ $pageScripts = '
 <script src="' . e(url('/assets/js/secretary-validation.js')) . '?v=20261128"></script>
 <script src="' . e(url('/assets/js/name-transliterate.js')) . '?v=20260906p"></script>
 <script src="' . e(url('/assets/js/form-draft.js')) . '?v=20260906p"></script>
-<script src="' . e(url('/assets/js/secretary-patient-form.js')) . '?v=20261203eur"></script>
+<script src="' . e(url('/assets/js/secretary-patient-form.js')) . '?v=20261227gender"></script>
 <script>
 (function(){
   var form = document.getElementById("secretary-patient-form");
@@ -615,6 +632,7 @@ $pageScripts = '
     });
 
     var nameField = row.querySelector("input[name=patient_name]");
+    var genderField = row.querySelector("select[name=patient_gender]");
     if (nameField && nameField.form) {
       var form = nameField.form;
       var save = form.querySelector("button[type=submit]");
@@ -628,14 +646,16 @@ $pageScripts = '
       }
       var originalValues = otherFields.map(fieldValue);
       var originalName = nameField.value.trim();
+      var originalGender = genderField ? genderField.value : "";
       if (save) {
         save.addEventListener("click", function(event) {
-          // A name-only correction must work even when an older profile has missing fields.
-          var onlyNameChanged = nameField.value.trim() !== originalName &&
+          var nameChanged = nameField.value.trim() !== originalName;
+          var genderChanged = genderField && genderField.value !== originalGender;
+          var onlyIdentityChanged = (nameChanged || genderChanged) &&
             otherFields.every(function(field, index) { return fieldValue(field) === originalValues[index]; });
-          if (!onlyNameChanged) return;
+          if (!onlyIdentityChanged) return;
           event.preventDefault();
-          if (!nameField.checkValidity()) return;
+          if (nameChanged && !nameField.reportValidity()) return;
           var action = form.querySelector("input[name=action]");
           if (!action) {
             action = document.createElement("input");
@@ -643,7 +663,9 @@ $pageScripts = '
             action.name = "action";
             form.appendChild(action);
           }
-          action.value = "rename_patient";
+          action.value = "update_patient_identity";
+          nameField.disabled = !nameChanged;
+          if (genderField) genderField.disabled = !genderChanged;
           form.submit();
         });
       }
@@ -828,6 +850,7 @@ $pageScripts = '
       var last = document.getElementById("act_last_name");
       var phone = document.getElementById("act_phone");
       if (outreachId && outreachId.value !== String(row.id || "")) {
+        registerForm.querySelector("[name=new_gender]").value = "";
         registerForm.querySelector("[name=fee_residence]").value = "";
         var feeAmount = registerForm.querySelector("[name=fee_amount]");
         feeAmount.value = "";

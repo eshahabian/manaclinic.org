@@ -55,8 +55,9 @@ if (!clinic_can_add_therapist($user)) {
     redirect('/login');
 }
 
+ensure_users_gender_schema($pdo);
 $rows = $pdo->query("
-  SELECT u.id AS user_id, u.name, u.phone, u.is_disabled,
+  SELECT u.id AS user_id, u.name, u.gender, u.phone, u.is_disabled,
          dp.id AS profile_id, dp.specialty, dp.is_active, dp.is_approved
   FROM users u
   LEFT JOIN doctor_profiles dp ON dp.user_id = u.id
@@ -147,9 +148,6 @@ if (!function_exists('build_name_transliterations_client_map')) {
 }
 $nameDict = build_name_transliterations_client_map($pdo);
 ensure_doctor_profile_schema($pdo);
-if (function_exists('ensure_users_gender_schema')) {
-    ensure_users_gender_schema($pdo);
-}
 $editId = trim((string) ($_GET['edit'] ?? ''));
 $editForm = null;
 if ($editId !== '') {
@@ -217,11 +215,15 @@ ob_start();
           && (int) ($row['is_active'] ?? 0) === 1
           && (int) ($row['is_approved'] ?? 0) === 1;
       $profileId = trim((string) ($row['profile_id'] ?? ''));
+      $genderLabel = user_gender_options()[$row['gender'] ?? ''] ?? '';
     ?>
     <article class="panel therapist-card">
       <?php if ($profileId !== ''): ?>
         <a class="therapist-card-hit" href="<?= e(url('/secretary/therapists?open=' . rawurlencode($profileId))) ?>">
           <strong><?= e((string) $row['name']) ?></strong>
+          <?php if ($genderLabel !== ''): ?>
+            <span><?= e($genderLabel) ?></span>
+          <?php endif; ?>
           <span><?= e(trim((string) ($row['specialty'] ?? '')) !== '' ? (string) $row['specialty'] : 'بدون تخصص') ?></span>
           <?php $presenceLines = $presenceByProfile[$profileId] ?? []; ?>
           <?php if ($presenceLines): ?>
@@ -236,6 +238,9 @@ ob_start();
       <?php else: ?>
         <div class="therapist-card-hit">
           <strong><?= e((string) $row['name']) ?></strong>
+          <?php if ($genderLabel !== ''): ?>
+            <span><?= e($genderLabel) ?></span>
+          <?php endif; ?>
           <span>پروفایل هنوز ساخته نشده</span>
           <em>غیرفعال</em>
         </div>
@@ -324,9 +329,7 @@ ob_start();
           <label>
             <span class="label">جنسیت</span>
             <select class="input" name="gender">
-              <option value="">انتخاب کنید</option>
-              <option value="female"<?= $formValue('gender') === 'female' ? ' selected' : '' ?>>زن</option>
-              <option value="male"<?= $formValue('gender') === 'male' ? ' selected' : '' ?>>مرد</option>
+              <?= user_gender_options_html($formValue('gender')) ?>
             </select>
           </label>
           <label>

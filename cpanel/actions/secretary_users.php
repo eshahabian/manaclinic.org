@@ -144,12 +144,22 @@ if (array_key_exists('patient_name', $_POST)) {
     }
 }
 
-if (post('action') === 'rename_patient') {
-    if ($patientName === null || $userId === '') {
-        flash_set('error', 'نام مراجعه‌کننده را وارد کنید.');
+$hasPatientGender = array_key_exists('patient_gender', $_POST);
+$patientGender = $hasPatientGender ? $_POST['patient_gender'] : '';
+if ($hasPatientGender && (($actor['role'] ?? '') !== 'SECRETARY'
+    || !is_string($patientGender) || ($patientGender !== '' && !isset(user_gender_options()[$patientGender])))) {
+    flash_set('error', 'گزینهٔ جنسیت معتبر نیست یا ویرایش آن از این حساب مجاز نیست.');
+    redirect('/secretary/patients');
+}
+$patientGender = $patientGender !== '' ? $patientGender : null;
+ensure_users_gender_schema($pdo);
+
+if (in_array(post('action'), ['rename_patient', 'update_patient_identity'], true)) {
+    if (($patientName === null && !$hasPatientGender) || $userId === '') {
+        flash_set('error', 'نام یا جنسیت مراجعه‌کننده را وارد کنید.');
         redirect('/secretary/patients');
     }
-    // Name-only corrections must not require unrelated profile fields or touch payment information.
+    // Identity corrections can be saved on older profiles with incomplete contact or payment details.
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE id=? AND role='PATIENT' LIMIT 1 FOR UPDATE");
@@ -159,8 +169,8 @@ if (post('action') === 'rename_patient') {
             flash_set('error', 'این مراجعه‌کننده از اینجا قابل ویرایش نیست.');
             redirect('/secretary/patients');
         }
-        $update = $pdo->prepare("UPDATE users SET name=? WHERE id=? AND role='PATIENT'");
-        $update->execute([$patientName, $userId]);
+        $update = $pdo->prepare("UPDATE users SET name=COALESCE(?, name), gender=CASE WHEN ?=1 THEN ? ELSE gender END WHERE id=? AND role='PATIENT'");
+        $update->execute([$patientName, (int) $hasPatientGender, $patientGender, $userId]);
         secretary_claim_inactive_patient($pdo, $userId, $actor);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -169,7 +179,7 @@ if (post('action') === 'rename_patient') {
         }
         throw $e;
     }
-    flash_set('success', 'نام مراجعه‌کننده ذخیره شد.');
+    flash_set('success', 'مشخصات مراجعه‌کننده ذخیره شد.');
     redirect('/secretary/patients');
 }
 
@@ -178,7 +188,7 @@ $phone = normalize_phone((string) post('phone'));
 $allowed = false;
 foreach (secretary_bookable_patients($pdo) as $row) {
     if ((string) ($row['id'] ?? '') === $userId) {
-        $allowed = $patientName === null || ($row['role'] ?? '') === 'PATIENT';
+        $allowed = ($patientName === null && !$hasPatientGender) || ($row['role'] ?? '') === 'PATIENT';
         break;
     }
 }
@@ -213,11 +223,11 @@ patient_fee_ensure_schema($pdo);
 $feeUpdate = $feeValues === null ? '' : ',
       custom_fee_on=?, custom_fee_toman=?, foreign_fee_on=?, foreign_fee_usd=?, fee_abroad_toman=?, foreign_fee_gbp=?, foreign_fee_eur=?';
 try {
-    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor, $patientName) {
+    user_phone_write($pdo, $phone, $userId, function ($phone) use ($pdo, $userId, $doctorId, $referral, $feeUpdate, $feeValues, $actor, $patientName, $hasPatientGender, $patientGender) {
         $pdo->beginTransaction();
         try {
-            $update = $pdo->prepare('UPDATE users SET name=COALESCE(?, name), preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
-            $update->execute([$patientName, $doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
+            $update = $pdo->prepare('UPDATE users SET name=COALESCE(?, name), gender=CASE WHEN ?=1 THEN ? ELSE gender END, preferred_doctor_id=?, phone=?, referral_source=COALESCE(?, referral_source)' . $feeUpdate . ' WHERE id=?');
+            $update->execute([$patientName, (int) $hasPatientGender, $patientGender, $doctorId, $phone, $referral, ...($feeValues ?? []), $userId]);
             secretary_claim_inactive_patient($pdo, $userId, $actor);
             if ($referral !== null) {
                 user_referral_sync_payments($pdo, $userId);

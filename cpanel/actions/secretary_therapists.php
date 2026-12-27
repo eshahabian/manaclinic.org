@@ -159,7 +159,7 @@ if (post('action') === 'create') {
     $username = mb_strtolower(trim((string) post('username')));
     $password = (string) ($_POST['password'] ?? '');
     $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
-    $gender = strtolower(trim((string) post('gender')));
+    $gender = $_POST['gender'] ?? '';
     $bio = trim((string) post('bio'));
     $license = trim((string) post('license_no'));
     $degree = trim((string) post('degree'));
@@ -182,8 +182,9 @@ if (post('action') === 'create') {
         flash_set('error', 'نام، نام خانوادگی و موبایل را کامل کنید.');
         redirect($fail);
     }
-    if ($gender !== 'male' && $gender !== 'female') {
-        $gender = '';
+    if (!is_string($gender) || ($gender !== '' && !isset(user_gender_options()[$gender]))) {
+        flash_set('error', 'گزینهٔ جنسیت معتبر نیست.');
+        redirect($fail);
     }
     if (!function_exists('mail_is_real_email')) {
         require_once __DIR__ . '/../includes/mail.php';
@@ -224,15 +225,9 @@ if (post('action') === 'create') {
     }
     $specialty = implode('، ', doctor_profile_labels($domains, doctor_domain_options()));
     $id = cuid();
-    $pdo->prepare('INSERT INTO users (id,username,name,email,phone,password_hash,role,preferred_doctor_id,must_change_password) VALUES (?,?,?,?,?,?,?,?,1)')
-        ->execute([$id, $username, $name, $email !== '' ? $email : null, $phone, password_hash($password, PASSWORD_DEFAULT), 'DOCTOR', null]);
-    try {
-        if (function_exists('ensure_users_gender_schema')) {
-            ensure_users_gender_schema($pdo);
-        }
-        $pdo->prepare('UPDATE users SET gender=? WHERE id=?')->execute([$gender !== '' ? $gender : null, $id]);
-    } catch (Throwable $ignored) {
-    }
+    ensure_users_gender_schema($pdo);
+    $pdo->prepare('INSERT INTO users (id,username,name,email,phone,password_hash,role,gender,preferred_doctor_id,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,1)')
+        ->execute([$id, $username, $name, $email !== '' ? $email : null, $phone, password_hash($password, PASSWORD_DEFAULT), 'DOCTOR', $gender !== '' ? $gender : null, null]);
     if (function_exists('user_remember_password_plain')) {
         user_remember_password_plain($pdo, $id, $password);
     }
@@ -330,7 +325,8 @@ if (post('action') === 'update') {
     $username = mb_strtolower(trim((string) post('username')));
     $password = (string) ($_POST['password'] ?? '');
     $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
-    $gender = strtolower(trim((string) post('gender')));
+    $hasGender = array_key_exists('gender', $_POST);
+    $gender = $hasGender ? $_POST['gender'] : '';
     $bio = trim((string) post('bio'));
     $license = trim((string) post('license_no'));
     $degree = trim((string) post('degree'));
@@ -354,8 +350,9 @@ if (post('action') === 'update') {
         flash_set('error', 'نام، نام خانوادگی و موبایل را کامل کنید.');
         redirect($fail);
     }
-    if ($gender !== 'male' && $gender !== 'female') {
-        $gender = '';
+    if (!is_string($gender) || ($gender !== '' && !isset(user_gender_options()[$gender]))) {
+        flash_set('error', 'گزینهٔ جنسیت معتبر نیست.');
+        redirect($fail);
     }
     if (!function_exists('mail_is_real_email')) {
         require_once __DIR__ . '/../includes/mail.php';
@@ -389,15 +386,9 @@ if (post('action') === 'update') {
         redirect($fail);
     }
     $specialty = implode('، ', doctor_profile_labels($domains, doctor_domain_options()));
-    $pdo->prepare('UPDATE users SET username=?, name=?, email=?, phone=? WHERE id=?')
-        ->execute([$username, $name, $email !== '' ? $email : null, $phone, $doctorUserId]);
-    try {
-        if (function_exists('ensure_users_gender_schema')) {
-            ensure_users_gender_schema($pdo);
-        }
-        $pdo->prepare('UPDATE users SET gender=? WHERE id=?')->execute([$gender !== '' ? $gender : null, $doctorUserId]);
-    } catch (Throwable $ignored) {
-    }
+    ensure_users_gender_schema($pdo);
+    $pdo->prepare('UPDATE users SET username=?, name=?, email=?, phone=?, gender=CASE WHEN ?=1 THEN ? ELSE gender END WHERE id=?')
+        ->execute([$username, $name, $email !== '' ? $email : null, $phone, (int) $hasGender, $gender !== '' ? $gender : null, $doctorUserId]);
     if ($changingPassword) {
         $pdo->prepare('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?')
             ->execute([password_hash($password, PASSWORD_DEFAULT), $doctorUserId]);

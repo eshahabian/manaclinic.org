@@ -16,6 +16,7 @@ function secretary_create_patient_from_post(PDO $pdo, array $actor, array $opts 
     $surname = trim(post('new_surname'));
     $newName = trim($firstName . ' ' . $lastName);
     $newPhone = normalize_phone(post('new_phone'));
+    $gender = $_POST['new_gender'] ?? '';
     $newUsername = mb_strtolower(normalize_input(post('new_username')));
     $newPassword = (string) ($_POST['new_password'] ?? '');
     $newPasswordConfirm = (string) ($_POST['new_password_confirm'] ?? '');
@@ -26,6 +27,9 @@ function secretary_create_patient_from_post(PDO $pdo, array $actor, array $opts 
 
     if ($firstName === '' || $lastName === '' || $nameEn === '' || $surname === '') {
         return ['ok' => false, 'error' => 'نام، نام خانوادگی، name و surname الزامی هستند.'];
+    }
+    if (!is_string($gender) || ($gender !== '' && !isset(user_gender_options()[$gender]))) {
+        return ['ok' => false, 'error' => 'گزینهٔ جنسیت معتبر نیست.'];
     }
     if ($preferredDoctorId === null || $preferredDoctorId === '') {
         $preferredDoctorId = $fallbackDoctorId !== '' ? $fallbackDoctorId : null;
@@ -69,6 +73,7 @@ function secretary_create_patient_from_post(PDO $pdo, array $actor, array $opts 
         }
     }
     patient_fee_ensure_schema($pdo);
+    ensure_users_gender_schema($pdo);
 
     $newUsername = unique_username($pdo, $newUsername);
     if ($newUsername === '') {
@@ -78,7 +83,7 @@ function secretary_create_patient_from_post(PDO $pdo, array $actor, array $opts 
     $patientId = cuid();
     try {
         user_phone_write($pdo, $newPhone, null, fn ($newPhone) =>
-            $pdo->prepare('INSERT INTO users (id,username,name,email,phone,password_hash,role,preferred_doctor_id,created_by_user_id,referral_source,must_change_password,custom_fee_on,custom_fee_toman,foreign_fee_on,foreign_fee_usd,fee_abroad_toman,foreign_fee_gbp,foreign_fee_eur) VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?)')
+            $pdo->prepare('INSERT INTO users (id,username,name,email,phone,password_hash,role,gender,preferred_doctor_id,created_by_user_id,referral_source,must_change_password,custom_fee_on,custom_fee_toman,foreign_fee_on,foreign_fee_usd,fee_abroad_toman,foreign_fee_gbp,foreign_fee_eur) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?)')
         ->execute([
             $patientId,
             $newUsername,
@@ -87,6 +92,7 @@ function secretary_create_patient_from_post(PDO $pdo, array $actor, array $opts 
             $newPhone,
             password_hash($newPassword, PASSWORD_DEFAULT),
             'PATIENT',
+            $gender !== '' ? $gender : null,
             $preferredDoctorId,
             $actorId,
             $referralSource,
@@ -302,9 +308,10 @@ function secretary_patient_directory(PDO $pdo): array
     }
     ensure_outreach_schema($pdo);
     patient_fee_ensure_schema($pdo);
+    ensure_users_gender_schema($pdo);
 
     $users = $pdo->query("
-      SELECT u.id, u.username, u.name, u.role, u.phone, u.is_disabled, u.created_at, u.last_login_at,
+      SELECT u.id, u.username, u.name, u.role, u.gender, u.phone, u.is_disabled, u.created_at, u.last_login_at,
              u.referral_source, u.preferred_doctor_id,
              u.custom_fee_on, u.custom_fee_toman, u.foreign_fee_on, u.foreign_fee_usd, u.fee_abroad_toman, u.foreign_fee_gbp, u.foreign_fee_eur,
              du.name AS doctor_name,
