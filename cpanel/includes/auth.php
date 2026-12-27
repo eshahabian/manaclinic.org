@@ -87,7 +87,19 @@ function ensure_users_gender_schema(PDO $pdo): void
 
 function user_gender_options(): array
 {
-    return ['male' => 'آقا', 'female' => 'خانم'];
+    return ['male' => 'آقای', 'female' => 'خانم'];
+}
+
+function user_name_with_honorific(string $name, ?string $gender): string
+{
+    $name = trim($name);
+    $honorific = user_gender_options()[$gender ?? ''] ?? '';
+    if ($name === '' || $honorific === '') {
+        return $name;
+    }
+
+    $name = preg_replace('/^(?:(?:[اآ]قا[یي]?|خانم)(?:[\s\p{Cf}]+|$))+/u', '', $name) ?? $name;
+    return $name === '' ? $honorific : $honorific . ' ' . $name;
 }
 
 function user_gender_options_html(string $current = ''): string

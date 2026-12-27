@@ -215,15 +215,12 @@ ob_start();
           && (int) ($row['is_active'] ?? 0) === 1
           && (int) ($row['is_approved'] ?? 0) === 1;
       $profileId = trim((string) ($row['profile_id'] ?? ''));
-      $genderLabel = user_gender_options()[$row['gender'] ?? ''] ?? '';
+      $displayName = user_name_with_honorific((string) $row['name'], $row['gender'] ?? null);
     ?>
     <article class="panel therapist-card">
       <?php if ($profileId !== ''): ?>
         <a class="therapist-card-hit" href="<?= e(url('/secretary/therapists?open=' . rawurlencode($profileId))) ?>">
-          <strong><?= e((string) $row['name']) ?></strong>
-          <?php if ($genderLabel !== ''): ?>
-            <span><?= e($genderLabel) ?></span>
-          <?php endif; ?>
+          <strong><?= e($displayName) ?></strong>
           <span><?= e(trim((string) ($row['specialty'] ?? '')) !== '' ? (string) $row['specialty'] : 'بدون تخصص') ?></span>
           <?php $presenceLines = $presenceByProfile[$profileId] ?? []; ?>
           <?php if ($presenceLines): ?>
@@ -237,10 +234,7 @@ ob_start();
         </a>
       <?php else: ?>
         <div class="therapist-card-hit">
-          <strong><?= e((string) $row['name']) ?></strong>
-          <?php if ($genderLabel !== ''): ?>
-            <span><?= e($genderLabel) ?></span>
-          <?php endif; ?>
+          <strong><?= e($displayName) ?></strong>
           <span>پروفایل هنوز ساخته نشده</span>
           <em>غیرفعال</em>
         </div>
@@ -281,14 +275,15 @@ ob_start();
 <?php endif; ?>
 
 <?php if ($openRow): ?>
+  <?php $openDisplayName = user_name_with_honorific((string) $openRow['name'], $openRow['gender'] ?? null); ?>
   <div class="therapist-shadow" id="therapist-days-shadow">
     <a class="therapist-shadow-backdrop" href="<?= e(url('/secretary/therapists')) ?>" aria-label="بستن"></a>
     <div class="therapist-shadow-card" role="dialog" aria-modal="true" aria-labelledby="therapist-days-title">
       <div class="therapist-shadow-head">
-        <h2 id="therapist-days-title"><?= e((string) $openRow['name']) ?></h2>
+        <h2 id="therapist-days-title"><?= e($openDisplayName) ?></h2>
         <a class="therapist-shadow-close" href="<?= e(url('/secretary/therapists')) ?>" aria-label="بستن">×</a>
       </div>
-      <?= therapist_weekday_panel_html($pdo, (string) $openRow['profile_id'], (string) $openRow['name']) ?>
+      <?= therapist_weekday_panel_html($pdo, (string) $openRow['profile_id'], $openDisplayName) ?>
     </div>
   </div>
 <?php endif; ?>
