@@ -683,13 +683,15 @@ function workshop_save_fields_from_post(array $existing = []): array
         $placeholders = workshop_offline_datetimes();
         $startsAt = $placeholders['starts_at'];
         $endsAt = $placeholders['ends_at'];
-    } elseif ($enrollment === 'open') {
-        $hasSavedSchedule = !workshop_is_offline((string) ($existing['type'] ?? '')) && workshop_has_schedule($existing);
+    } elseif ($enrollmentOpen && $startDate === '' && $startTime === '' && $endDate === '' && $endTime === '') {
+        // The previous form omitted disabled inputs. Preserve its saved dates on submission.
+        $hasSavedSchedule = !isset($_POST['start_date'])
+            && !workshop_is_offline((string) ($existing['type'] ?? '')) && workshop_has_schedule($existing);
         $startsAt = $hasSavedSchedule ? $existing['starts_at'] : WORKSHOP_UNSCHEDULED_DATETIME;
         $endsAt = $hasSavedSchedule ? $existing['ends_at'] : WORKSHOP_UNSCHEDULED_DATETIME;
     } else {
-        if ($enrollment === 'closed' && ($startTime === '' || $endTime === '')) {
-            throw new RuntimeException('ساعت شروع و پایان کارگاه را وارد کنید.');
+        if (in_array('', [$startDate, $startTime, $endDate, $endTime], true)) {
+            throw new RuntimeException('تاریخ و ساعت شروع و پایان کارگاه را کامل وارد کنید.');
         }
         $startsAt = workshop_datetime_from_post($startDate, $startTime);
         $endsAt = workshop_datetime_from_post($endDate, $endTime);
@@ -713,7 +715,7 @@ function workshop_save_fields_from_post(array $existing = []): array
     }
 
     $sessionInterval = workshop_is_offline($type) ? 'DAILY' : workshop_session_interval_normalize(
-        $enrollment === 'open' ? ($existing['session_interval'] ?? 'WEEKLY') : post('session_interval')
+        post('session_interval', (string) ($existing['session_interval'] ?? 'WEEKLY'))
     );
 
     [$location, $meetingUrl, $contentUrl, $locationLat, $locationLng] = workshop_type_urls_from_post($type);
@@ -1072,7 +1074,8 @@ function workshop_registration_schedule_fields_html(array $workshop): string
         <option value="closed"<?= !$open ? ' selected' : '' ?>>اتمام ثبت‌نام</option>
       </select>
     </div>
-    <fieldset id="field-schedule" class="workshop-type-block" style="border:0;padding:0;margin:0;min-width:0"<?= $offline ? ' hidden' : '' ?><?= $open || $offline ? ' disabled' : '' ?>>
+    <fieldset id="field-schedule" class="workshop-type-block" style="border:0;padding:0;margin:0;min-width:0"<?= $offline ? ' hidden disabled' : '' ?>>
+      <p class="muted" style="margin:0 0 .65rem;font-size:.85rem">در حال ثبت‌نام، می‌توانید تاریخ و ساعت را کامل وارد کنید یا هر چهار کادر را خالی بگذارید.</p>
       <?php foreach (['start' => ['شروع', 'starts_at'], 'end' => ['پایان', 'ends_at']] as $key => [$label, $column]): ?>
         <?php $parts = workshop_datetime_parts($offline ? '' : (string) ($workshop[$column] ?? '')); ?>
         <div class="grid-2"<?= $key === 'end' ? ' style="margin-top:.75rem"' : '' ?>>
@@ -1083,7 +1086,7 @@ function workshop_registration_schedule_fields_html(array $workshop): string
           </div>
           <div>
             <label class="label" for="workshop-<?= $key ?>-time"><?= $label ?> — ساعت</label>
-            <input class="input" type="time" name="<?= $key ?>_time" id="workshop-<?= $key ?>-time" value="<?= e($parts['time']) ?>" required>
+            <input class="input" type="time" name="<?= $key ?>_time" id="workshop-<?= $key ?>-time" value="<?= e($parts['time']) ?>"<?= $open ? '' : ' required' ?>>
           </div>
         </div>
       <?php endforeach; ?>

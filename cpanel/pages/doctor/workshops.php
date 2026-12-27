@@ -509,7 +509,10 @@ ob_start();
     var isOffline = t === "OFFLINE";
     if (blockSchedule) {
       blockSchedule.hidden = isOffline;
-      blockSchedule.disabled = isOffline || enrollmentSelect.value === "open";
+      blockSchedule.disabled = isOffline;
+      blockSchedule.querySelectorAll('input[type="time"]').forEach(function(input){
+        input.required = !isOffline && enrollmentSelect.value === "closed";
+      });
     }
     if (blockInPerson) blockInPerson.hidden = t !== "IN_PERSON";
     if (blockOnline) blockOnline.hidden = t !== "ONLINE";
@@ -611,16 +614,14 @@ ob_start();
     form.addEventListener("submit", function(e){
       var t = typeSelect ? typeSelect.value : "";
       if (t !== "OFFLINE") {
-        if (enrollmentSelect.value === "closed") {
-          syncJalali("workshop-start-date-view", "workshop-start-date");
-          syncJalali("workshop-end-date-view", "workshop-end-date");
-          var sd = document.getElementById("workshop-start-date");
-          var ed = document.getElementById("workshop-end-date");
-          if (!sd || !sd.value || !ed || !ed.value) {
-            e.preventDefault();
-            alert("تاریخ شروع و پایان را از تقویم شمسی انتخاب کنید.");
-            return;
-          }
+        syncJalali("workshop-start-date-view", "workshop-start-date");
+        syncJalali("workshop-end-date-view", "workshop-end-date");
+        var datesAndTimes = ["workshop-start-date", "workshop-start-time", "workshop-end-date", "workshop-end-time"]
+          .map(function(id){ return document.getElementById(id).value; });
+        if ((enrollmentSelect.value === "closed" || datesAndTimes.some(Boolean)) && !datesAndTimes.every(Boolean)) {
+          e.preventDefault();
+          alert("تاریخ و ساعت شروع و پایان را کامل وارد کنید.");
+          return;
         }
         if (sessionRows) {
           var invalidScheduled = false;
