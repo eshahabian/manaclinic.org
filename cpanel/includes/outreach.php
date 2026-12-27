@@ -313,18 +313,100 @@ function sms_broadcast_queue(PDO $pdo, string $audience, string $body): int
     return $count;
 }
 
-function outreach_queue_workshop(PDO $pdo, string $title, string $startsAt): int
+function workshop_announcement_record(PDO $pdo, string $workshopId): ?array
 {
-    if (!sms_notify_kind_enabled($pdo, 'workshop')) {
-        return 0;
-    }
-    if (defined('WORKSHOP_UNSCHEDULED_DATETIME') && $startsAt === WORKSHOP_UNSCHEDULED_DATETIME) {
-        return outreach_queue_message($pdo, 'مانا کلینیک: ثبت‌نام کارگاه «' . trim($title) . '» آغاز شد.', 'workshop');
-    }
-    $when = function_exists('format_fa_datetime') ? format_fa_datetime($startsAt) : $startsAt;
-    $body = sms_template_render($pdo,'workshop_announcement',['workshop'=>trim($title),'datetime'=>$when]);
+    require_once __DIR__ . '/workshops.php';
+    $stmt = $pdo->prepare("
+      SELECT id, title, type, status, starts_at, ends_at, closed_at
+      FROM workshops WHERE id=? AND is_published=1 AND status='PUBLISHED'
+    ");
+    $stmt->execute([$workshopId]);
+    $workshop = $stmt->fetch();
+    return $workshop && !workshop_is_archived($workshop) ? $workshop : null;
+}
 
-    return outreach_queue_message($pdo, $body, 'workshop');
+function workshop_announcement_candidates(PDO $pdo, string $workshopId, ?string $patientId = null): array
+{
+    $sql = "
+      SELECT u.id, u.phone FROM users u
+      WHERE u.role='PATIENT' AND COALESCE(u.is_disabled,0)=0
+        AND u.phone IS NOT NULL AND u.phone<>''
+        AND NOT EXISTS (
+          SELECT 1 FROM workshop_enrollments e
+          WHERE e.workshop_id=? AND e.patient_id=u.id AND e.status IN ('PENDING_PAYMENT','CONFIRMED','COMPLETED')
+        )
+    ";
+    $params = [$workshopId];
+    if ($patientId !== null) {
+        $sql .= ' AND u.id=?';
+        $params[] = $patientId;
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function workshop_announcement_member_phones(PDO $pdo, string $workshopId): array
+{
+    $stmt = $pdo->prepare("
+      SELECT u.phone FROM workshop_enrollments e JOIN users u ON u.id=e.patient_id
+      WHERE e.workshop_id=? AND e.status IN ('PENDING_PAYMENT','CONFIRMED','COMPLETED')
+    ");
+    $stmt->execute([$workshopId]);
+    $phones = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $rawPhone) {
+        $phone = sms_iran_mobile((string) $rawPhone);
+        if ($phone !== null) {
+            $phones[$phone] = true;
+        }
+    }
+    return $phones;
+}
+
+function workshop_announcement_feedback(PDO $pdo, string $workshopId): string
+{
+    if (post('notify_nonmembers') !== '1') {
+        return '';
+    }
+
+    try {
+        $kind = 'workshop_announcement';
+        if (!sms_kind_enabled($pdo, $kind)) {
+            return ' پیامک معرفی کارگاه در تنظیمات غیرفعال است.';
+        }
+        $workshop = workshop_announcement_record($pdo, $workshopId);
+        if ($workshop === null) {
+            return ' پیامک فقط برای کارگاه فعال و منتشرشده در صف قرار می‌گیرد.';
+        }
+        $when = workshop_is_offline((string) $workshop['type'])
+            ? 'دوره آفلاین'
+            : (workshop_has_schedule($workshop) ? format_fa_datetime((string) $workshop['starts_at']) : 'زمان برگزاری بعداً اعلام می‌شود');
+        $body = sms_template_render($pdo, $kind, ['workshop' => $workshop['title'], 'datetime' => $when]);
+        $excluded = workshop_announcement_member_phones($pdo, $workshopId);
+        $expiresAt = date('Y-m-d H:i:s', time() + 86400);
+        $count = 0;
+        foreach (workshop_announcement_candidates($pdo, $workshopId) as $candidate) {
+            $phone = sms_iran_mobile((string) $candidate['phone']);
+            if ($phone === null || isset($excluded[$phone])) {
+                continue;
+            }
+            $excluded[$phone] = true;
+            if (sms_queue_extended($pdo, $phone, $body, $kind, "$kind:$workshopId:$phone", null, $expiresAt, [
+                'entity' => $kind,
+                'workshop_id' => $workshopId,
+                'patient_id' => (string) $candidate['id'],
+            ])) {
+                $count++;
+            }
+        }
+
+        return $count > 0
+            ? ' پیامک اطلاع‌رسانی برای ' . to_fa_digits((string) $count) . ' مراجعه‌کنندهٔ غیرعضو در صف قرار گرفت.'
+            : ' پیامک تازه‌ای برای مراجعه‌کنندگان غیرعضو در صف قرار نگرفت.';
+    } catch (Throwable $e) {
+        error_log('Workshop announcement queue failed: ' . $e->getMessage());
+        return ' صف اطلاع‌رسانی کامل نشد. می‌توانید دوباره از فرم ویرایش اقدام کنید.';
+    }
 }
 
 /** @return array<string,string> patient_id => last starts_at */

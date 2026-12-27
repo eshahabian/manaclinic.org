@@ -13,7 +13,7 @@ function sms_template_catalog(): array
         'shared_note_from_doctor'=>['یادداشت مشترک از درمانگر','مانا کلینیک: {doctor} برای نوبت {datetime} یادداشت مشترک گذاشت. برای مشاهده به پنل وارد شوید.'],
         'workshop_registered'=>['تأیید ثبت‌نام کارگاه','مانا کلینیک: ثبت‌نام کارگاه از {datetime}'],
         'workshop_reminder'=>['یادآوری کارگاه','مانا کلینیک: یادآوری کارگاه {datetime}'],
-        'workshop_announcement'=>['معرفی کارگاه','مانا کلینیک: کارگاه جدید از {datetime}'],
+        'workshop_announcement'=>['معرفی کارگاه','مانا کلینیک: کارگاه «{workshop}» | {datetime}'],
         'workshop_session_reflect'=>['یادداشت جلسه کارگاه','{message}'],
         'workshop_media_added'=>['فایل جدید کارگاه','{message}'],
         'workshop_presenter'=>['تأیید اجراکننده کارگاه','{message}'],
@@ -80,7 +80,7 @@ function sms_kind_recipient(string $kind): string
         'workshop_reminder'=>'اعضای تأییدشده همان کارگاه',
         'shared_note_from_patient'=>'درمانگر همان نوبت و عماد شهابیان',
         'shared_note_from_doctor'=>'مراجعه‌کننده همان نوبت',
-        'workshop_announcement'=>'مراجعان قدیمی با انتخاب اطلاع‌رسانی هنگام ساخت کارگاه',
+        'workshop_announcement'=>'مراجعه‌کنندگان فعالِ غیرعضو همان کارگاه، با انتخاب اطلاع‌رسانی در فرم کارگاه',
         'workshop_session_reflect'=>'اعضای تأییدشده کارگاه پس از پایان جلسه',
         'workshop_media_added'=>'اعضای تأییدشده همان کارگاه پس از افزودن فایل',
         'workshop_presenter'=>'درمانگرانی که به‌عنوان اجراکننده همان کارگاه انتخاب شده‌اند',
@@ -547,6 +547,18 @@ function sms_job_still_valid(PDO $pdo, array $job): bool
     if (!empty($job['expires_at']) && strtotime($job['expires_at'])<=time())return false;
     $context=json_decode((string)($job['context_json']??''),true);
     if(!is_array($context)||!isset($context['entity']))return true;
+    if ($context['entity'] === 'workshop_announcement') {
+        require_once __DIR__ . '/outreach.php';
+        $workshopId = (string) ($context['workshop_id'] ?? '');
+        $patientId = (string) ($context['patient_id'] ?? '');
+        if ($workshopId === '' || $patientId === '' || workshop_announcement_record($pdo, $workshopId) === null) {
+            return false;
+        }
+        $candidate = workshop_announcement_candidates($pdo, $workshopId, $patientId)[0] ?? null;
+        return $candidate !== null
+            && sms_iran_mobile((string) $candidate['phone']) === $job['phone']
+            && !isset(workshop_announcement_member_phones($pdo, $workshopId)[$job['phone']]);
+    }
     if ($context['entity'] === 'appointment_card_pilot') {
         $stmt = $pdo->prepare("
           SELECT u.phone FROM appointments a

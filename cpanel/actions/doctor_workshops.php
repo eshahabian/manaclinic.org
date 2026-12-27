@@ -32,7 +32,6 @@ if ($action === 'create') {
     }
 
     $id = cuid();
-    $queueOutreach = false;
     try {
         $pdo->beginTransaction();
         $pdo->prepare('
@@ -70,17 +69,9 @@ if ($action === 'create') {
 
         db_commit($pdo);
         if(isset($_POST['presenters_present'])){try{workshop_presenters_dispatch($pdo,$id);}catch(Throwable $dispatchError){error_log('Presenter SMS dispatch pending: '.$dispatchError->getMessage());}}
-        $queueOutreach = !empty($_POST['notify_outreach']);
     } catch (Throwable $e) {
         if (!workshop_save_caught($pdo, $e)) {
             redirect('/doctor/workshops');
-        }
-    }
-
-    if ($queueOutreach && function_exists('outreach_queue_workshop')) {
-        try {
-            outreach_queue_workshop($pdo, (string) $data['title'], (string) $data['starts_at']);
-        } catch (Throwable $ignored) {
         }
     }
 
@@ -102,7 +93,7 @@ if ($action === 'create') {
             $staffUserId !== '' ? $staffUserId : null
         );
     }
-    flash_set('success', 'کارگاه ایجاد شد. فایل هر جلسه را از ویرایش کارگاه بارگذاری کنید.');
+    flash_set('success', 'کارگاه ایجاد شد. فایل هر جلسه را از ویرایش کارگاه بارگذاری کنید.' . workshop_announcement_feedback($pdo, $id));
     redirect('/doctor/workshops?edit=' . urlencode($id));
 }
 
@@ -174,7 +165,7 @@ if ($action === 'update') {
         }
     }
 
-    flash_set('success', 'تغییرات کارگاه ذخیره شد.');
+    flash_set('success', 'تغییرات کارگاه ذخیره شد.' . workshop_announcement_feedback($pdo, $id));
     redirect('/doctor/workshops');
 }
 
