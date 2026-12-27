@@ -68,8 +68,8 @@ $sessionsByWorkshop = workshop_sessions_map_for_ids(
     )))
 );
 
-$grouped = workshop_group_for_tabs($workshops);
-$peerGrouped = workshop_group_for_tabs($peerWorkshops);
+$grouped = workshop_group_for_tabs($workshops, true);
+$peerGrouped = workshop_group_for_tabs($peerWorkshops, true);
 $tabParam = trim((string) ($_GET['tab'] ?? ''));
 $openDoctorPathId = trim((string) ($_GET['doctor_path'] ?? ''));
 $doctorPathBoardById = [];
@@ -88,13 +88,11 @@ if ($openDoctorPathId !== '') {
 }
 if ($editWorkshop) {
     $binderInitial = 'new';
-} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'new', 'archive'], true)) {
+} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'new', 'archive', 'registration'], true)) {
     $binderInitial = $tabParam;
 } elseif ($openDoctorPathId !== '' && isset($doctorPathBoardById[$openDoctorPathId])) {
     $opened = $doctorPathBoardById[$openDoctorPathId]['workshop'] ?? [];
-    $binderInitial = (function_exists('workshop_is_archived') && workshop_is_archived($opened))
-        ? 'archive'
-        : workshop_courses_tab_for_type((string) ($opened['type'] ?? ''));
+    $binderInitial = workshop_tab_for_row($opened, true);
 } else {
     $binderInitial = '';
 }
@@ -156,6 +154,9 @@ ob_start();
     <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
       <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
     </button>
+    <button type="button" class="binder-tab binder-tab-appts<?= $activeBinder === 'registration' ? ' is-active' : '' ?>" role="tab" data-binder-tab="registration" data-binder-tone="appts" aria-selected="<?= $activeBinder === 'registration' ? 'true' : 'false' ?>">
+      در حال ثبت‌نام <span class="binder-tab-count"><?= count($grouped['registration']) ?></span>
+    </button>
     <button type="button" class="binder-tab binder-tab-in-person<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" role="tab" data-binder-tab="in-person" aria-selected="<?= $activeBinder === 'in-person' ? 'true' : 'false' ?>">
       حضوری <span class="binder-tab-count"><?= count($grouped['in-person']) ?></span>
     </button>
@@ -170,6 +171,10 @@ ob_start();
     </button>
   </div>
   <div class="binder-body">
+    <section class="binder-panel<?= $activeBinder === 'registration' ? ' is-active' : '' ?>" data-binder-panel="registration" role="tabpanel"<?= $activeBinder === 'registration' ? '' : ' hidden' ?>>
+      <?php $workshopList = $grouped['registration']; $workshopEmpty = 'کارگاهی در حال ثبت‌نام ندارید.'; $workshopRole = 'doctor'; $workshopYmdPrefix = 'doc-reg'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
+      <?php $peerList = $peerGrouped['registration']; require __DIR__ . '/../../includes/workshop_peer_block.php'; ?>
+    </section>
     <section class="binder-panel<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" data-binder-panel="in-person" role="tabpanel"<?= $activeBinder === 'in-person' ? '' : ' hidden' ?>>
       <?php $workshopList = $grouped['in-person']; $workshopEmpty = 'کارگاه حضوری فعالی ندارید.'; $workshopRole = 'doctor'; $workshopYmdPrefix = 'doc-ip'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
       <?php $peerList = $peerGrouped['in-person']; require __DIR__ . '/../../includes/workshop_peer_block.php'; ?>
@@ -196,7 +201,7 @@ ob_start();
   <div class="row-between" style="align-items:center;margin-bottom:.25rem">
     <h2 style="margin:0;font-size:1.05rem"><?= e($formTitle) ?></h2>
     <?php if ($editWorkshop): ?>
-      <a href="<?= e(url('/doctor/workshops')) ?>" style="font-size:.85rem;color:var(--primary)">انصراف از ویرایش</a>
+      <a href="<?= e(url('/doctor/workshops?tab=' . workshop_tab_for_row($editWorkshop, true))) ?>" style="font-size:.85rem;color:var(--primary)">انصراف از ویرایش</a>
     <?php endif; ?>
   </div>
 

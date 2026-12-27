@@ -1378,7 +1378,7 @@ function workshop_enroll_by_staff(PDO $pdo, string $workshopId, string $patientI
         'SECRETARY',
         'ورودی کارگاه توسط منشی',
         "«{$patientName}» در کارگاه «{$title}» ({$when}) توسط {$staffLabel} ثبت شد.",
-        '/secretary/workshops?tab=enroll',
+        '/secretary/workshops?tab=' . workshop_tab_for_row($workshop, true) . '#workshop-' . rawurlencode($workshopId),
         'workshop'
     );
     notify_doctor_profile(
@@ -1966,8 +1966,19 @@ function workshop_archive_expired(PDO $pdo): void
     }
 }
 
+function workshop_tab_for_row(array $workshop, bool $separateRegistration = false): string
+{
+    if (workshop_is_archived($workshop)) {
+        return 'archive';
+    }
+    if ($separateRegistration && workshop_can_enroll($workshop)) {
+        return 'registration';
+    }
+    return workshop_tab_from_type((string) ($workshop['type'] ?? ''));
+}
+
 /** گروه‌بندی برای تب‌های رنگی کارگاه */
-function workshop_group_for_tabs(array $workshops): array
+function workshop_group_for_tabs(array $workshops, bool $separateRegistration = false): array
 {
     $out = [
         'in-person' => [],
@@ -1975,19 +1986,11 @@ function workshop_group_for_tabs(array $workshops): array
         'offline' => [],
         'archive' => [],
     ];
+    if ($separateRegistration) {
+        $out['registration'] = [];
+    }
     foreach ($workshops as $workshop) {
-        if (workshop_is_archived($workshop)) {
-            $out['archive'][] = $workshop;
-            continue;
-        }
-        $type = (string) ($workshop['type'] ?? '');
-        if ($type === 'ONLINE') {
-            $out['online'][] = $workshop;
-        } elseif ($type === 'OFFLINE') {
-            $out['offline'][] = $workshop;
-        } else {
-            $out['in-person'][] = $workshop;
-        }
+        $out[workshop_tab_for_row($workshop, $separateRegistration)][] = $workshop;
     }
     return $out;
 }

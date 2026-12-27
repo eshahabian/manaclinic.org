@@ -137,7 +137,7 @@ if ($action === 'update') {
         flash_set('error', 'کارگاه یافت نشد.');
         redirect($workshopBase);
     }
-    $existing = $pdo->prepare('SELECT id, status, type, starts_at, ends_at, enrollment_open, session_interval FROM workshops WHERE id=? LIMIT 1');
+    $existing = $pdo->prepare('SELECT id, status, type, starts_at, ends_at, closed_at, enrollment_open, session_interval FROM workshops WHERE id=? LIMIT 1');
     $existing->execute([$id]);
     $row = $existing->fetch();
     if (!$row) {
@@ -201,7 +201,7 @@ if ($action === 'update') {
     }
 
     flash_set('success', 'تغییرات کارگاه ذخیره شد.' . workshop_announcement_feedback($pdo, $id));
-    redirect($workshopBase);
+    redirect($workshopBase . '?tab=' . workshop_tab_for_row(array_replace($row, $data), true));
 }
 
 if ($action === 'mark_paid') {
@@ -252,7 +252,7 @@ if ($action === 'enroll') {
     } catch (RuntimeException $e) {
         flash_set('error', $e->getMessage());
     }
-    redirect($workshopBase . '?tab=enroll');
+    redirect($workshopBase . '?tab=registration');
 }
 
 $id = post('id');
@@ -313,6 +313,8 @@ if ($action === 'toggle') {
     $pdo->prepare('UPDATE workshops SET enrollment_open=?, updated_by_user_id=? WHERE id=?')->execute([$open ? 1 : 0, $user['id'], $id]);
     staff_log_action($pdo, (string) $user['id'], $open ? 'workshop_enroll_open' : 'workshop_enroll_close', 'workshop', $id);
     flash_set('success', $open ? 'ثبت‌نام باز شد.' : 'ثبت‌نام بسته شد.');
+    $workshopRow['enrollment_open'] = $open;
+    redirect($workshopBase . '?tab=' . workshop_tab_for_row($workshopRow, true));
 } elseif ($action === 'close') {
     try {
         $closed = workshop_close_early($pdo, $id, (string) ($user['id'] ?? ''));

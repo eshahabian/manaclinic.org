@@ -40,30 +40,20 @@ $workshops = $pdo->query('
 ')->fetchAll();
 $sessionsByWorkshop = workshop_sessions_map_for_ids($pdo, array_map(static fn ($w) => (string) $w['id'], $workshops));
 
-$grouped = workshop_group_for_tabs($workshops);
+$grouped = workshop_group_for_tabs($workshops, true);
 $tabParam = trim((string) ($_GET['tab'] ?? ''));
+if ($tabParam === 'enroll') {
+    $tabParam = 'registration';
+}
 if ($editWorkshop) {
     $binderInitial = 'new';
-} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'new', 'archive', 'enroll'], true)) {
+} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'new', 'archive', 'registration'], true)) {
     $binderInitial = $tabParam;
 } else {
     $binderInitial = '';
 }
 $activeBinder = $binderInitial !== '' ? $binderInitial : 'new';
 
-$enrollPatients = $pdo->query("
-  SELECT u.id, u.name, u.username, u.phone
-  FROM users u
-  WHERE " . workshop_member_user_sql('u') . "
-  ORDER BY u.name ASC
-")->fetchAll();
-$enrollWorkshops = [];
-foreach ($workshops as $w) {
-    if (!workshop_is_archived($w) && (int) ($w['is_published'] ?? 0) === 1 && ($w['status'] ?? '') !== 'CANCELLED') {
-        $enrollWorkshops[] = $w;
-    }
-}
-$recentEnrollments = secretary_recent_shared_enrollments($pdo, 25);
 $workshopEnrollmentsById = workshop_staff_enrollments_grouped($pdo);
 
 $flash = flash_get();
@@ -109,6 +99,9 @@ ob_start();
     <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
       <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
     </button>
+    <button type="button" class="binder-tab binder-tab-appts<?= $activeBinder === 'registration' ? ' is-active' : '' ?>" role="tab" data-binder-tab="registration" data-binder-tone="appts" aria-selected="<?= $activeBinder === 'registration' ? 'true' : 'false' ?>">
+      در حال ثبت‌نام <span class="binder-tab-count"><?= count($grouped['registration']) ?></span>
+    </button>
     <button type="button" class="binder-tab binder-tab-in-person<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" role="tab" data-binder-tab="in-person" aria-selected="<?= $activeBinder === 'in-person' ? 'true' : 'false' ?>">
       حضوری <span class="binder-tab-count"><?= count($grouped['in-person']) ?></span>
     </button>
@@ -118,14 +111,14 @@ ob_start();
     <button type="button" class="binder-tab binder-tab-offline<?= $activeBinder === 'offline' ? ' is-active' : '' ?>" role="tab" data-binder-tab="offline" aria-selected="<?= $activeBinder === 'offline' ? 'true' : 'false' ?>">
       آفلاین <span class="binder-tab-count"><?= count($grouped['offline']) ?></span>
     </button>
-    <button type="button" class="binder-tab binder-tab-appts<?= $activeBinder === 'enroll' ? ' is-active' : '' ?>" role="tab" data-binder-tab="enroll" data-binder-tone="appts" aria-selected="<?= $activeBinder === 'enroll' ? 'true' : 'false' ?>">
-      ثبت ورودی <span class="binder-tab-count"><?= count($recentEnrollments) ?></span>
-    </button>
     <button type="button" class="binder-tab binder-tab-archive<?= $activeBinder === 'archive' ? ' is-active' : '' ?>" role="tab" data-binder-tab="archive" aria-selected="<?= $activeBinder === 'archive' ? 'true' : 'false' ?>">
       آرشیو <span class="binder-tab-count"><?= count($grouped['archive']) ?></span>
     </button>
   </div>
   <div class="binder-body">
+    <section class="binder-panel<?= $activeBinder === 'registration' ? ' is-active' : '' ?>" data-binder-panel="registration" role="tabpanel"<?= $activeBinder === 'registration' ? '' : ' hidden' ?>>
+      <?php $workshopList = $grouped['registration']; $workshopEmpty = 'کارگاهی در حال ثبت‌نام نیست.'; $workshopRole = 'secretary'; $workshopYmdPrefix = 'sec-reg'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
+    </section>
     <section class="binder-panel<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" data-binder-panel="in-person" role="tabpanel"<?= $activeBinder === 'in-person' ? '' : ' hidden' ?>>
       <?php $workshopList = $grouped['in-person']; $workshopEmpty = 'کارگاه حضوری فعالی نیست.'; $workshopRole = 'secretary'; $workshopYmdPrefix = 'sec-ip'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
     </section>
@@ -138,63 +131,6 @@ ob_start();
     <section class="binder-panel<?= $activeBinder === 'archive' ? ' is-active' : '' ?>" data-binder-panel="archive" role="tabpanel"<?= $activeBinder === 'archive' ? '' : ' hidden' ?>>
       <p class="muted" style="margin:0 0 .85rem;font-size:.9rem">کارگاه‌ها و دوره‌هایی که زمانشان تمام شده، یا با اتمام زودتر بسته شده‌اند، اینجا می‌مانند. ثبت‌نام‌ها و پرداخت‌ها حذف نمی‌شوند.</p>
       <?php $workshopList = $grouped['archive']; $workshopEmpty = 'هنوز کارگاهی در آرشیو نیست.'; $workshopRole = 'secretary'; $workshopYmdPrefix = 'sec-arch'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
-    </section>
-    <section class="binder-panel<?= $activeBinder === 'enroll' ? ' is-active' : '' ?>" data-binder-panel="enroll" role="tabpanel"<?= $activeBinder === 'enroll' ? '' : ' hidden' ?>>
-      <p class="muted" style="margin:0 0 .85rem;font-size:.9rem;line-height:1.7">ورودی کارگاه را اینجا ثبت کنید. همان لحظه برای منشی‌های دیگر هم دیده می‌شود تا ثبت تکراری پیش نیاید.</p>
-      <form class="panel form-stack" method="post" action="<?= e(url('/secretary/workshops')) ?>" style="margin:0 0 1.25rem">
-        <input type="hidden" name="action" value="enroll">
-        <div>
-          <label class="label" for="enroll_patient_id">مراجعه‌کننده</label>
-          <select class="input" name="patient_id" id="enroll_patient_id" required>
-            <option value="">— انتخاب مراجعه‌کننده —</option>
-            <?php foreach ($enrollPatients as $p): ?>
-              <option value="<?= e($p['id']) ?>"><?= e($p['name']) ?> (<?= e((string) $p['username']) ?>) <?= e((string) ($p['phone'] ?? '')) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-        <div>
-          <label class="label" for="enroll_workshop_id">کارگاه</label>
-          <select class="input" name="workshop_id" id="enroll_workshop_id" required>
-            <option value="">— انتخاب کارگاه —</option>
-            <?php foreach ($enrollWorkshops as $w): ?>
-              <option value="<?= e($w['id']) ?>">
-                <?= e($w['title']) ?> — <?= e($w['doctor_name'] ?? '') ?>
-                <?= !empty($w['capacity']) ? ' · ظرفیت ' . (int) $w['enrolled_count'] . '/' . (int) $w['capacity'] : '' ?>
-              </option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-        <button class="btn btn-primary" type="submit">ثبت ورودی</button>
-      </form>
-      <h3 style="margin:0 0 .75rem;font-size:1rem">ثبت‌نام‌های اخیر همه منشی‌ها</h3>
-      <div class="stack">
-        <?php foreach ($recentEnrollments as $row): ?>
-          <div class="row-between" style="border:1px solid var(--line);border-radius:.75rem;padding:.75rem;background:#fff">
-            <div>
-              <strong><?= e((string) $row['patient_name']) ?></strong>
-              <?php if (!empty($row['patient_phone'])): ?>
-                <div class="muted" style="font-size:.85rem"><a href="tel:<?= e((string) $row['patient_phone']) ?>" dir="ltr" style="color:inherit"><?= e((string) $row['patient_phone']) ?></a></div>
-              <?php endif; ?>
-              <div class="muted" style="font-size:.85rem">کارگاه: <?= e((string) $row['workshop_title']) ?></div>
-              <div class="muted" style="font-size:.85rem">دکتر: <?= e((string) $row['doctor_name']) ?></div>
-              <div style="font-size:.85rem;margin-top:.25rem"><?= e(format_fa_datetime((string) $row['enrolled_at'])) ?></div>
-              <?php if (!empty($row['actor_name']) || !empty($row['actor_username'])): ?>
-                <?= staff_sign_html(['name' => $row['actor_name'] ?? '', 'username' => $row['actor_username'] ?? ''], 'ثبت توسط') ?>
-              <?php else: ?>
-                <span class="staff-sign">ثبت‌نام آنلاین توسط مراجعه‌کننده</span>
-              <?php endif; ?>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.35rem">
-              <span class="badge"><?= e(enrollment_status_label((string) $row['status'])) ?></span>
-              <span class="muted" style="font-size:.8rem"><?= ((string) ($row['pay_status'] ?? '') === 'PAID') ? 'پرداخت شده' : 'بدون پرداخت' ?></span>
-              <?php if (!empty($row['receipt_path']) && !empty($row['id'])): ?>
-                <span class="muted" style="font-size:.75rem">فیش ثبت شده</span>
-              <?php endif; ?>
-            </div>
-          </div>
-        <?php endforeach; ?>
-        <?php if (!$recentEnrollments): ?><p class="muted">هنوز ورودی ثبت نشده است.</p><?php endif; ?>
-      </div>
     </section>
     <section class="binder-panel<?= $activeBinder === 'new' ? ' is-active' : '' ?>" data-binder-panel="new" role="tabpanel"<?= $activeBinder === 'new' ? '' : ' hidden' ?>>
       <div class="stack">
@@ -232,7 +168,7 @@ ob_start();
   <div class="row-between" style="align-items:center;margin-bottom:.25rem">
     <h2 style="margin:0;font-size:1.05rem"><?= e($formTitle) ?></h2>
     <?php if ($editWorkshop): ?>
-      <a href="<?= e(url('/secretary/workshops')) ?>" style="font-size:.85rem;color:var(--primary)">انصراف از ویرایش</a>
+      <a href="<?= e(url('/secretary/workshops?tab=' . workshop_tab_for_row($editWorkshop, true))) ?>" style="font-size:.85rem;color:var(--primary)">انصراف از ویرایش</a>
     <?php endif; ?>
   </div>
 

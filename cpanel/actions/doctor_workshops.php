@@ -104,7 +104,7 @@ if ($action === 'update') {
         redirect('/doctor/workshops');
     }
 
-    $own = $pdo->prepare('SELECT id, status, type, starts_at, ends_at, enrollment_open, session_interval FROM workshops WHERE id=? AND doctor_id=?');
+    $own = $pdo->prepare('SELECT id, status, type, starts_at, ends_at, closed_at, enrollment_open, session_interval FROM workshops WHERE id=? AND doctor_id=?');
     $own->execute([$id, $ctx['profile']['id']]);
     $existing = $own->fetch();
     if (!$existing) {
@@ -166,7 +166,7 @@ if ($action === 'update') {
     }
 
     flash_set('success', 'تغییرات کارگاه ذخیره شد.' . workshop_announcement_feedback($pdo, $id));
-    redirect('/doctor/workshops');
+    redirect($workshopBase . '?tab=' . workshop_tab_for_row(array_replace($existing, $data), true));
 }
 
 $id = post('id');
@@ -227,6 +227,8 @@ if ($action === 'toggle') {
     $pdo->prepare('UPDATE workshops SET enrollment_open=? WHERE id=?')
         ->execute([$open ? 1 : 0, $id]);
     flash_set('success', $open ? 'ثبت‌نام باز شد.' : 'ثبت‌نام بسته شد.');
+    $workshopRow['enrollment_open'] = $open;
+    redirect($workshopBase . '?tab=' . workshop_tab_for_row($workshopRow, true));
 } elseif ($action === 'close') {
     try {
         $closed = workshop_close_early($pdo, $id, $staffUserId, (string) $ctx['profile']['id']);
