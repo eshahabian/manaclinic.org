@@ -21,6 +21,8 @@ $phoneNotices = workshop_phone_notices();
               $bannerSrc = workshop_promo_image_src($promo);
               $contact = to_fa_digits(implode(' یا ', array_filter([$notice['phone'], $notice['alternate_phone']])));
               $title = $promo['title'] . ' با ' . $promo['doctor_name'];
+              $type = (string) $promo['type'];
+              $typeKey = workshop_tab_from_type($type);
             ?>
             <button type="button" class="home-workshop-banner" id="<?= e($promo['id']) ?>" data-workshop-banner
                     data-title="<?= e($title) ?>" data-notes="<?= e((string) $promo['description']) ?>"
@@ -29,6 +31,7 @@ $phoneNotices = workshop_phone_notices();
               <img src="<?= e($bannerSrc) ?>" alt=""<?= $promo['id'] === 'schema-group' ? ' style="object-position:90% center"' : '' ?>>
               <span class="home-workshop-caption"><strong><?= e($title) ?></strong></span>
               <span class="home-workshop-badges">
+                <span class="home-workshop-badge home-workshop-badge--type-<?= e($typeKey) ?>"><?= e(workshop_type_label($type)) ?></span>
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
               </span>
             </button>
