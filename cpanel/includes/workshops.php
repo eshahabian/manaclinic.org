@@ -159,10 +159,12 @@ function workshop_ensure_columns(PDO $pdo): void
     if (!$hasBanner) {
         $pdo->exec('ALTER TABLE workshops ADD COLUMN banner_url VARCHAR(255) NULL AFTER description');
     }
-    $hasServicePage = $pdo->query("SHOW COLUMNS FROM workshops LIKE 'service_page'")->fetch();
+    $hasServicePage = $pdo->query("SHOW COLUMNS FROM workshops LIKE 'service_page'")->fetch(PDO::FETCH_ASSOC);
     if (!$hasServicePage) {
-        $pdo->exec('ALTER TABLE workshops ADD COLUMN service_page VARCHAR(32) NULL AFTER banner_url');
+        $pdo->exec('ALTER TABLE workshops ADD COLUMN service_page VARCHAR(128) NULL AFTER banner_url');
         $pdo->exec('ALTER TABLE workshops ADD INDEX idx_workshop_service_page (service_page, is_published, status)');
+    } elseif (preg_match('/^varchar\((\d+)\)$/i', (string) $hasServicePage['Type'], $width) && (int) $width[1] < 128) {
+        $pdo->exec('ALTER TABLE workshops MODIFY COLUMN service_page VARCHAR(128) NULL');
     }
     $ready = true;
 }
@@ -257,35 +259,37 @@ function workshop_service_page_options(): array
     ];
 }
 
-function workshop_service_page_normalize(string $value): ?string
+function workshop_service_page_normalize(mixed $value): ?string
 {
-    $value = trim($value);
-    if ($value === '') {
+    if ($value === null || (is_string($value) && trim($value) === '')) {
         return null;
     }
-    if (!isset(workshop_service_page_options()[$value])) {
-        throw new RuntimeException('صفحه نمایش کارگاه معتبر نیست.');
+
+    $options = workshop_service_page_options();
+    $selected = [];
+    foreach ((array) $value as $key) {
+        $key = is_string($key) ? trim($key) : '';
+        if (!isset($options[$key])) {
+            throw new RuntimeException('صفحه نمایش کارگاه معتبر نیست.');
+        }
+        $selected[$key] = true;
     }
 
-    return $value;
+    return $selected ? implode(',', array_keys(array_intersect_key($options, $selected))) : null;
 }
 
 function workshop_service_page_field_html(?string $current): string
 {
-    $current = (string) $current;
-    $html = '<div>';
-    $html .= '<label class="label" for="workshop-service-page">نمایش در برنامه‌های پیش رو</label>';
-    $html .= '<select class="input" name="service_page" id="workshop-service-page">';
-    $html .= '<option value="">در صفحه خدمات نشان داده نشود</option>';
-    foreach (workshop_service_page_options() as $val => $label) {
-        $sel = $current === $val ? ' selected' : '';
-        $html .= '<option value="' . e($val) . '"' . $sel . '>' . e($label) . '</option>';
+    $selected = explode(',', (string) $current);
+    $html = '<fieldset style="border:1px solid var(--line);border-radius:12px;padding:1rem">';
+    $html .= '<legend>نمایش در برنامه‌های پیش رو</legend>';
+    $html .= '<div style="display:flex;flex-wrap:wrap;gap:.5rem 1rem">';
+    foreach (workshop_service_page_options() as $key => $label) {
+        $checked = in_array($key, $selected, true) ? ' checked' : '';
+        $html .= '<label><input type="checkbox" name="service_page[]" value="' . e($key) . '"' . $checked . '> ' . e($label) . '</label>';
     }
-    $html .= '</select>';
-    $html .= '<p class="muted" style="font-size:.8rem;margin:.35rem 0 0;line-height:1.6">با انتخاب مثلاً زوج‌درمانی، این کارگاه بعد از ذخیره در بخش برنامه‌های پیش رو همان صفحه دیده می‌شود.</p>';
-    $html .= '</div>';
 
-    return $html;
+    return $html . '</div></fieldset>';
 }
 
 /** زمان واقعی کارگاه؛ تاریخ خالی / صفر / نامعتبر = null (جلسات هفتگی بدون بازه) */
@@ -743,7 +747,7 @@ function workshop_save_fields_from_post(array $existing = []): array
         'meeting_url' => $meetingUrl,
         'content_url' => $contentUrl,
         'group_url' => $groupUrl,
-        'service_page' => workshop_service_page_normalize(post('service_page')),
+        'service_page' => workshop_service_page_normalize($_POST['service_page'] ?? null),
     ];
 }
 

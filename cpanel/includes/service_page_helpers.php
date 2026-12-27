@@ -247,7 +247,7 @@ function service_upcoming_banners(PDO $pdo, string $serviceKey): array
           JOIN users u ON u.id = dp.user_id
           WHERE w.is_published = 1
             AND w.status IN ('PUBLISHED','COMPLETED')
-            AND w.service_page = ?
+            AND FIND_IN_SET(?, w.service_page) > 0
           ORDER BY w.created_at DESC, w.id DESC
           LIMIT 12
         ");
@@ -258,9 +258,6 @@ function service_upcoming_banners(PDO $pdo, string $serviceKey): array
     }
     $banners = [];
     foreach ($rows as $promo) {
-        if ((string) ($promo['service_page'] ?? '') !== $serviceKey) {
-            continue;
-        }
         if (workshop_promo_phase($promo) === 'done') {
             continue;
         }
