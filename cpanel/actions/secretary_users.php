@@ -146,9 +146,8 @@ if (array_key_exists('patient_name', $_POST)) {
 
 $hasPatientGender = array_key_exists('patient_gender', $_POST);
 $patientGender = $hasPatientGender ? $_POST['patient_gender'] : '';
-if ($hasPatientGender && (($actor['role'] ?? '') !== 'SECRETARY'
-    || !is_string($patientGender) || ($patientGender !== '' && !isset(user_gender_options()[$patientGender])))) {
-    flash_set('error', 'گزینهٔ جنسیت معتبر نیست یا ویرایش آن از این حساب مجاز نیست.');
+if ($hasPatientGender && (!is_string($patientGender) || ($patientGender !== '' && !isset(user_gender_options()[$patientGender])))) {
+    flash_set('error', 'گزینهٔ جنسیت معتبر نیست.');
     redirect('/secretary/patients');
 }
 $patientGender = $patientGender !== '' ? $patientGender : null;

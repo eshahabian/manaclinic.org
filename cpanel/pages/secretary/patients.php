@@ -254,7 +254,7 @@ ob_start();
           </td>
           <td>
             <?php $accountGender = (string) ($u['gender'] ?? ''); ?>
-            <?php if ($isUser && $isPatient && ($user['role'] ?? '') === 'SECRETARY'): ?>
+            <?php if ($isUser && $isPatient): ?>
               <select class="input" name="patient_gender" form="<?= e($formId) ?>" aria-label="جنسیت" style="min-width:6.5rem;padding:.35rem .5rem;font-size:.85rem">
                 <?= user_gender_options_html($accountGender) ?>
               </select>
@@ -633,8 +633,9 @@ $pageScripts = '
 
     var nameField = row.querySelector("input[name=patient_name]");
     var genderField = row.querySelector("select[name=patient_gender]");
-    if (nameField && nameField.form) {
-      var form = nameField.form;
+    var identityField = nameField || genderField;
+    if (identityField && identityField.form) {
+      var form = identityField.form;
       var save = form.querySelector("button[type=submit]");
       var otherFields = [doctorSelect, row.querySelector("select[name=referral_source]"), row.querySelector("input[name=phone]"), residence, amount].filter(Boolean);
       function fieldValue(field) {
@@ -645,11 +646,11 @@ $pageScripts = '
         return value;
       }
       var originalValues = otherFields.map(fieldValue);
-      var originalName = nameField.value.trim();
+      var originalName = nameField ? nameField.value.trim() : "";
       var originalGender = genderField ? genderField.value : "";
       if (save) {
         save.addEventListener("click", function(event) {
-          var nameChanged = nameField.value.trim() !== originalName;
+          var nameChanged = nameField && nameField.value.trim() !== originalName;
           var genderChanged = genderField && genderField.value !== originalGender;
           var onlyIdentityChanged = (nameChanged || genderChanged) &&
             otherFields.every(function(field, index) { return fieldValue(field) === originalValues[index]; });
@@ -664,7 +665,7 @@ $pageScripts = '
             form.appendChild(action);
           }
           action.value = "update_patient_identity";
-          nameField.disabled = !nameChanged;
+          if (nameField) nameField.disabled = !nameChanged;
           if (genderField) genderField.disabled = !genderChanged;
           form.submit();
         });
