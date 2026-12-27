@@ -20,7 +20,10 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
 <?php else: ?>
   <div class="stack">
     <?php foreach ($workshopList as $workshop): ?>
-      <?php $archived = workshop_is_archived($workshop); ?>
+      <?php
+        $archived = workshop_is_archived($workshop);
+        $shownInArchive = workshop_tab_for_row($workshop, true) === 'archive';
+      ?>
       <?php
         $staffSessions = $sessionsByWorkshop[(string) $workshop['id']] ?? [];
         $staffOverview = function_exists('workshop_overview_payload')
@@ -34,7 +37,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
         $staffOverview['approvedPeople'] = $people['approved'];
         $staffOverview['pendingPeople'] = $people['pending'];
       ?>
-      <article class="workshop-binder-card<?= $archived ? ' is-archived' : '' ?>" id="workshop-<?= e($workshop['id']) ?>">
+      <article class="workshop-binder-card<?= $shownInArchive ? ' is-archived' : '' ?>" id="workshop-<?= e($workshop['id']) ?>">
         <div class="workshop-card-row">
           <div class="workshop-card-main" data-workshop-open role="button" tabindex="0">
             <?= function_exists('workshop_overview_data_script') ? workshop_overview_data_script($staffOverview) : '' ?>
@@ -141,8 +144,10 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
                 <a class="btn btn-outline btn-sm" href="<?= e(url($workshopEditBase . '?edit=' . $workshop['id'])) ?>#session-notes">یادداشت جلسات</a>
               <?php endif; ?>
             <?php endif; ?>
-            <?php if (!$archived && $workshop['status'] !== 'COMPLETED' && $workshop['status'] !== 'CANCELLED'): ?>
+            <?php if (!$shownInArchive): ?>
               <a class="btn btn-outline btn-sm" href="<?= e(url($workshopEditBase . '?edit=' . $workshop['id'])) ?>#workshop-form"><?= $workshopRole === 'secretary' ? 'ویرایش / فایل' : 'ویرایش' ?></a>
+            <?php endif; ?>
+            <?php if (!$archived): ?>
               <form method="post" action="<?= e(url($workshopPostBase)) ?>">
                 <input type="hidden" name="action" value="toggle_enrollment">
                 <input type="hidden" name="id" value="<?= e($workshop['id']) ?>">
@@ -261,7 +266,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
             <?php if (empty($workshop['items_to_bring']) && empty($workshop['notes']) && empty($workshop['location']) && empty($workshop['group_url'])): ?>
               <p class="muted" style="margin:.35rem 0 0">جزئیات دیگری ثبت نشده است.</p>
             <?php endif; ?>
-            <?php if ($archived): ?>
+            <?php if ($shownInArchive): ?>
               <p class="muted" style="font-size:.85rem;margin:.7rem 0 0">این مورد در آرشیو است.<?php if (!empty($closedAtLabel)): ?> تاریخ اتمام: <?= e(format_fa_datetime($closedAtLabel)) ?><?php endif; ?></p>
             <?php elseif (!$workshop['is_published'] || $workshop['status'] !== 'PUBLISHED'): ?>
               <p style="color:var(--danger);font-size:.85rem;margin:.7rem 0 0">مراجعه‌کنندگان این کارگاه را نمی‌بینند — دکمه «انتشار» را بزنید.</p>

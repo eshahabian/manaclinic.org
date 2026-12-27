@@ -1968,11 +1968,11 @@ function workshop_archive_expired(PDO $pdo): void
 
 function workshop_tab_for_row(array $workshop, bool $separateRegistration = false): string
 {
-    if (workshop_is_archived($workshop)) {
-        return 'archive';
-    }
     if ($separateRegistration && workshop_can_enroll($workshop)) {
         return 'registration';
+    }
+    if (workshop_is_archived($workshop)) {
+        return 'archive';
     }
     return workshop_tab_from_type((string) ($workshop['type'] ?? ''));
 }
