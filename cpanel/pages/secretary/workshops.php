@@ -7,7 +7,8 @@ require_once __DIR__ . '/../../includes/workshop_media.php';
 require_once __DIR__ . '/../../includes/workshop_sessions.php';
 require_once __DIR__ . '/../../includes/workshop_overview.php';
 
-$user = require_login(['SECRETARY']);
+$user = require_workshop_editor();
+$workshopEditorOnly = ($user['role'] ?? '') !== 'SECRETARY';
 ensure_workshop_schema($pdo);
 ensure_workshop_media_schema($pdo);
 
@@ -38,7 +39,7 @@ $workshops = $pdo->query('
   LEFT JOIN users cu ON cu.id = w.created_by_user_id
   ORDER BY w.created_at DESC
 ')->fetchAll();
-$sessionsByWorkshop = workshop_sessions_map_for_ids($pdo, array_map(static fn ($w) => (string) $w['id'], $workshops));
+$sessionsByWorkshop = $workshopEditorOnly ? [] : workshop_sessions_map_for_ids($pdo, array_map(static fn ($w) => (string) $w['id'], $workshops));
 
 $grouped = workshop_group_for_tabs($workshops, true);
 $tabParam = trim((string) ($_GET['tab'] ?? ''));
@@ -54,7 +55,7 @@ if ($editWorkshop) {
 }
 $activeBinder = $binderInitial !== '' ? $binderInitial : 'new';
 
-$workshopEnrollmentsById = workshop_staff_enrollments_grouped($pdo);
+$workshopEnrollmentsById = $workshopEditorOnly ? [] : workshop_staff_enrollments_grouped($pdo);
 
 $flash = flash_get();
 $formAction = $editWorkshop ? 'update' : 'create';
@@ -472,4 +473,13 @@ ob_start();
 <?php
 require_once __DIR__ . '/../../includes/workshop_path.php';
 echo workshop_offline_protect_script([], workshop_media_watermark_for_user($user, $pdo));
-render_secretary_page('کارگاه‌ها', ob_get_clean());
+$workshopsHtml = ob_get_clean();
+if ($user['role'] === 'ADMIN') {
+    require_once __DIR__ . '/../../includes/admin_panel.php';
+    render_admin_page('کارگاه‌ها', $workshopsHtml);
+} elseif ($user['role'] === 'DOCTOR') {
+    require_once __DIR__ . '/../../includes/doctor_panel.php';
+    render_doctor_page('کارگاه‌ها', $workshopsHtml);
+} else {
+    render_secretary_page('کارگاه‌ها', $workshopsHtml);
+}

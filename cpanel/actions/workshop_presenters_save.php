@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if (!workshop_can_add_member(current_user())) {
+if (!workshop_can_edit(current_user())) {
     http_response_code(403);
     exit('دسترسی ندارید.');
 }

@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../includes/workshop_path.php';
 require_once __DIR__ . '/../../includes/workshop_qa.php';
 
 $ctx = require_doctor_profile($pdo);
+$canEditWorkshops = workshop_can_edit($ctx['user']);
 ensure_workshop_schema($pdo);
 ensure_workshop_media_schema($pdo);
 
@@ -70,6 +71,7 @@ $sessionsByWorkshop = workshop_sessions_map_for_ids(
 
 $grouped = workshop_group_for_tabs($workshops, true);
 $peerGrouped = workshop_group_for_tabs($peerWorkshops, true);
+$showWorkshopFormTab = $canEditWorkshops || $editWorkshop !== null;
 $tabParam = trim((string) ($_GET['tab'] ?? ''));
 $openDoctorPathId = trim((string) ($_GET['doctor_path'] ?? ''));
 $doctorPathBoardById = [];
@@ -88,7 +90,8 @@ if ($openDoctorPathId !== '') {
 }
 if ($editWorkshop) {
     $binderInitial = 'new';
-} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'new', 'archive', 'registration'], true)) {
+} elseif (in_array($tabParam, ['in-person', 'online', 'offline', 'archive', 'registration'], true)
+    || ($tabParam === 'new' && $showWorkshopFormTab)) {
     $binderInitial = $tabParam;
 } elseif ($openDoctorPathId !== '' && isset($doctorPathBoardById[$openDoctorPathId])) {
     $opened = $doctorPathBoardById[$openDoctorPathId]['workshop'] ?? [];
@@ -96,7 +99,7 @@ if ($editWorkshop) {
 } else {
     $binderInitial = '';
 }
-$activeBinder = $binderInitial !== '' ? $binderInitial : 'new';
+$activeBinder = $binderInitial !== '' ? $binderInitial : ($showWorkshopFormTab ? 'new' : 'registration');
 
 $doctorWallet = ensure_wallet($pdo, doctor_ctx_user_id($ctx));
 $flash = flash_get();
@@ -105,6 +108,7 @@ $formAction = $editWorkshop ? 'update' : 'create';
 $formTitle = $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید';
 $formSubmit = $editWorkshop ? 'ذخیره تغییرات' : 'ایجاد کارگاه';
 $formData = $editWorkshop ?: [];
+$startParts = workshop_datetime_parts((string) ($formData['starts_at'] ?? ''));
 
 $workshopMedia = [];
 $workshopSessions = [];
@@ -131,7 +135,7 @@ ob_start();
 <link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <h1>کارگاه‌ها و دوره‌ها</h1>
-<p class="muted" style="margin-top:.35rem;font-size:.9rem">کارگاه خودتان را مدیریت می‌کنید و افرادش را می‌بینید؛ تأیید عضویت با منشی است. کارگاه‌هایی که مال شما نیست فقط با تعداد اعضا دیده می‌شود.</p>
+<p class="muted" style="margin-top:.35rem;font-size:.9rem">اینجا می‌توانید جلسات و شرکت‌کنندگان کارگاه‌های خودتان را ببینید. تأیید عضویت با منشی است.</p>
 
 <?php if ($flash): ?>
   <div class="panel" style="margin-top:1rem;font-size:.9rem;border-color:<?= $flash['type'] === 'success' ? 'var(--success)' : 'var(--danger)' ?>;color:<?= $flash['type'] === 'success' ? 'var(--success)' : 'var(--danger)' ?>">
@@ -151,9 +155,11 @@ ob_start();
 
 <div class="binder-tile" data-binder-tabs data-binder-initial="<?= e($activeBinder) ?>" data-binder-tone="<?= e($activeBinder) ?>" style="margin-top:1.5rem">
   <div class="binder-tabs" role="tablist" aria-label="دسته‌بندی کارگاه‌ها">
-    <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
-      <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
-    </button>
+    <?php if ($showWorkshopFormTab): ?>
+      <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
+        <?= $canEditWorkshops ? ($editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید') : 'یادداشت جلسات' ?>
+      </button>
+    <?php endif; ?>
     <button type="button" class="binder-tab binder-tab-appts<?= $activeBinder === 'registration' ? ' is-active' : '' ?>" role="tab" data-binder-tab="registration" data-binder-tone="appts" aria-selected="<?= $activeBinder === 'registration' ? 'true' : 'false' ?>">
       در حال ثبت‌نام <span class="binder-tab-count"><?= count($grouped['registration']) ?></span>
     </button>
@@ -191,8 +197,10 @@ ob_start();
       <p class="muted" style="margin:0 0 .85rem;font-size:.9rem">کارگاه‌ها و دوره‌هایی که زمانشان تمام شده، یا با «اتمام کارگاه» و «اتمام دوره» زودتر بسته شده‌اند، اینجا می‌مانند.</p>
       <?php $workshopList = $grouped['archive']; $workshopEmpty = 'هنوز کارگاهی در آرشیو نیست.'; $workshopRole = 'doctor'; $workshopYmdPrefix = 'doc-arch'; $workshopYmdKind = 'manage'; require __DIR__ . '/../../includes/workshop_ymd_list.php'; ?>
     </section>
+    <?php if ($showWorkshopFormTab): ?>
     <section class="binder-panel<?= $activeBinder === 'new' ? ' is-active' : '' ?>" data-binder-panel="new" role="tabpanel"<?= $activeBinder === 'new' ? '' : ' hidden' ?>>
       <div class="stack">
+<?php if ($canEditWorkshops): ?>
 <form class="panel form-stack" id="workshop-form" method="post" action="<?= e(url('/doctor/workshops')) ?>" enctype="multipart/form-data">
   <input type="hidden" name="action" value="<?= e($formAction) ?>">
   <?php if ($editWorkshop): ?>
@@ -301,6 +309,7 @@ ob_start();
   </label>
   <button class="btn btn-primary" type="submit"><?= e($formSubmit) ?></button>
 </form>
+<?php endif; ?>
 
 <?php if ($editWorkshop): ?>
   <section class="panel form-stack" id="session-notes" style="margin-top:1.25rem">
@@ -392,6 +401,7 @@ ob_start();
 <?php endif; ?>
       </div>
     </section>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -581,7 +591,7 @@ ob_start();
     syncTypeBlocks();
   }
 
-  enrollmentSelect.addEventListener("change", syncTypeBlocks);
+  if (enrollmentSelect) enrollmentSelect.addEventListener("change", syncTypeBlocks);
 
   jalaliDatepicker.startWatch({
     selector: ".workshop-date-view:not(:disabled)",

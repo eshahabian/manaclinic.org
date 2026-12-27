@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/workshop_media.php';
+require_once __DIR__ . '/../includes/workshops.php';
 
-$user = require_login(['SECRETARY']);
+$user = require_workshop_editor();
 ensure_workshop_media_schema($pdo);
 $action = post('action');
 $workshopId = post('workshop_id');
@@ -36,10 +37,17 @@ if ($action === 'upload') {
 if ($action === 'delete') {
     $itemId = post('item_id');
     try {
-        $item = workshop_media_get($pdo, $itemId) ?: ['id' => $itemId, 'workshop_id' => $workshopId];
+        $item = workshop_media_get($pdo, $itemId);
+        if (!$item || (string) $item['workshop_id'] !== $workshopId) {
+            throw new RuntimeException('فایل این کارگاه پیدا نشد.');
+        }
         workshop_media_delete($pdo, $itemId, null);
         $pdo->prepare('UPDATE workshops SET updated_by_user_id=? WHERE id=?')->execute([$user['id'], $workshopId]);
-        workshop_media_log_secretary_action($pdo, $user, 'workshop_media_delete', $item);
+        if ($user['role'] === 'SECRETARY') {
+            workshop_media_log_secretary_action($pdo, $user, 'workshop_media_delete', $item);
+        } else {
+            staff_log_action($pdo, (string) $user['id'], 'workshop_media_delete', 'workshop', $workshopId);
+        }
         flash_set('success', 'فایل حذف شد.');
     } catch (RuntimeException $e) {
         flash_set('error', $e->getMessage());

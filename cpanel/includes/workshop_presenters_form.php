@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if (!workshop_can_add_member(current_user())) return;
+if (!workshop_can_edit(current_user())) return;
 require_once __DIR__.'/workshop_presenters.php';
 workshop_presenters_schema($pdo);
 $presenterWorkshopId=(string)$presenterWorkshop['id'];

@@ -104,6 +104,10 @@ function admin_nav(): array {
         ['href' => '/doctor/workshops', 'label' => 'کارگاه‌ها'],
     ]);
     $siteAdmin = $user && in_array(strtolower(trim((string) ($user['username'] ?? ''))), ['admin','eshahabian'], true);
+    require_once __DIR__ . '/workshops.php';
+    if (workshop_can_edit($user)) {
+        $nav[] = ['href' => '/secretary/workshops', 'label' => 'مدیریت کارگاه‌ها'];
+    }
     if ($siteAdmin) {
         $nav[] = ['href' => '/admin/messengers', 'label' => 'دسترسی پیام رسان'];
         $nav[] = ['href' => '/admin/users', 'label' => 'مدیریت کاربران'];
@@ -137,7 +141,7 @@ function admin_nav(): array {
         'نوبت‌ها و مراجعه‌کنندگان' => ['/admin/appointments', '/doctor/appointments', '/doctor/availability', '/doctor/patients', '/admin/outreach'],
         'پیام‌ها و اعلان‌ها' => ['/admin/staff-messages', '/doctor/staff-messages', '/doctor/notifications'],
         'منشی‌ها' => ['/secretary/board', '/admin/secretary-messages', '/admin/staff-board', '/admin/staff-hours', '/admin/secretary-tasks'],
-        'محتوا' => ['/admin/articles', '/doctor/articles', '/doctor/workshops', '/admin/workshop-file-log', '/staff/excel-reports'],
+        'محتوا' => ['/admin/articles', '/doctor/articles', '/doctor/workshops', '/secretary/workshops', '/admin/workshop-file-log', '/staff/excel-reports'],
         'مدیریت' => ['/admin/doctors', '/secretary/therapists', '/admin/rooms', '/admin/users', '/admin/users-disabled', '/admin/messengers', '/admin/mail', '/admin/gateway'],
         'پیامک' => ['/admin/sms-test', '/admin/sms-broadcast', '/admin/sms-notify', '/admin/sms-doctor-digest', '/admin/sms-settings'],
         'تنظیمات' => ['/app/profile', '/doctor/profile', '/change-password'],

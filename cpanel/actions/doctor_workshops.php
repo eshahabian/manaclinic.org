@@ -6,15 +6,20 @@ require_once __DIR__ . '/../includes/workshops.php';
 require_once __DIR__ . '/../includes/workshop_media.php';
 
 $ctx = require_doctor_profile($pdo);
+$action = post('action');
+$actorUser = $ctx['user'] ?? current_user();
+if (in_array($action, ['create', 'update', 'toggle', 'toggle_enrollment', 'save_presenters'], true)
+    && !workshop_can_edit($actorUser)) {
+    http_response_code(403);
+    exit('دسترسی ثبت و ویرایش کارگاه ندارید.');
+}
 ensure_workshop_schema($pdo);
 ensure_workshop_media_schema($pdo);
 require_once __DIR__.'/../includes/workshop_presenters.php';
 workshop_presenters_schema($pdo);
 ensure_outreach_schema($pdo);
-$action = post('action');
 $workshopBase = '/doctor/workshops';
 if ($action === 'save_presenters') require __DIR__.'/workshop_presenters_save.php';
-$actorUser = $ctx['user'] ?? current_user();
 $staffUserId = (string) ($actorUser['id'] ?? doctor_ctx_user_id($ctx));
 $staffLabel = function_exists('staff_actor_label') ? staff_actor_label($actorUser) : doctor_ctx_user_name($ctx);
 
@@ -65,7 +70,9 @@ if ($action === 'create') {
 
         workshop_save_sessions_and_media($pdo, $id, $data, $ctx['profile']['id']);
         workshop_store_banner_from_request($pdo, $id);
-        if(workshop_can_add_member(current_user())&&isset($_POST['presenters_present']))workshop_presenters_save($pdo,$id,(array)($_POST['presenters']??[]));
+        if (isset($_POST['presenters_present'])) {
+            workshop_presenters_save($pdo, $id, (array) ($_POST['presenters'] ?? []));
+        }
 
         db_commit($pdo);
         if(isset($_POST['presenters_present'])){try{workshop_presenters_dispatch($pdo,$id);}catch(Throwable $dispatchError){error_log('Presenter SMS dispatch pending: '.$dispatchError->getMessage());}}
@@ -155,7 +162,9 @@ if ($action === 'update') {
 
         workshop_save_sessions_and_media($pdo, $id, $data, $ctx['profile']['id']);
         workshop_store_banner_from_request($pdo, $id);
-        if(workshop_can_add_member(current_user())&&isset($_POST['presenters_present']))workshop_presenters_save($pdo,$id,(array)($_POST['presenters']??[]));
+        if (isset($_POST['presenters_present'])) {
+            workshop_presenters_save($pdo, $id, (array) ($_POST['presenters'] ?? []));
+        }
 
         db_commit($pdo);
         if(isset($_POST['presenters_present'])){try{workshop_presenters_dispatch($pdo,$id);}catch(Throwable $dispatchError){error_log('Presenter SMS dispatch pending: '.$dispatchError->getMessage());}}

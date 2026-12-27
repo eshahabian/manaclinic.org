@@ -1193,6 +1193,29 @@ function workshop_member_user_sql(string $alias = 'u'): string
     return "({$alias}.role='PATIENT' OR ({$alias}.role='DOCTOR' AND EXISTS (SELECT 1 FROM doctor_profiles member_dp WHERE member_dp.user_id={$alias}.id AND member_dp.is_active=1 AND member_dp.is_approved=1)) OR ({$alias}.role='ADMIN' AND (LOWER({$alias}.username)='eshahabian' OR ({$alias}.name LIKE '%عماد%' AND {$alias}.name LIKE '%شهابیان%')))) AND COALESCE({$alias}.is_disabled,0)=0";
 }
 
+function workshop_can_edit(?array $user): bool
+{
+    if (!$user || !empty($user['is_disabled'])) {
+        return false;
+    }
+
+    $role = (string) ($user['role'] ?? '');
+    $username = strtolower(trim((string) ($user['username'] ?? '')));
+    return $role === 'SECRETARY'
+        || ($role === 'DOCTOR' && $username === 'atieh')
+        || (in_array($role, ['ADMIN', 'DOCTOR'], true) && $username === 'eshahabian');
+}
+
+function require_workshop_editor(): array
+{
+    $user = require_login(['SECRETARY', 'DOCTOR', 'ADMIN']);
+    if (!workshop_can_edit($user)) {
+        http_response_code(403);
+        exit('دسترسی ثبت و ویرایش کارگاه ندارید.');
+    }
+    return $user;
+}
+
 /** افزودن عضو فقط برای سه حساب مشخص و منشی‌های فعال. */
 function workshop_can_add_member(?array $user): bool
 {

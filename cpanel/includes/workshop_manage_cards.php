@@ -14,6 +14,9 @@ $workshopPostBase = $workshopEditBase;
 $workshopMediaPost = $workshopRole === 'secretary' ? '/secretary/workshop-media' : '/doctor/workshop-media';
 $openDoctorPathId = $openDoctorPathId ?? '';
 $doctorPathBoardById = $doctorPathBoardById ?? [];
+$workshopEditorOnly = !empty($workshopEditorOnly);
+$canEditWorkshopDetails = workshop_can_edit(current_user());
+$canManageWorkshopMembers = !$workshopEditorOnly && workshop_can_add_member(current_user());
 ?>
 <?php if (!$workshopList): ?>
   <p class="muted binder-empty"><?= e($workshopEmpty) ?></p>
@@ -33,7 +36,9 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
         if ($phoneNotice) {
             $staffOverview['price'] = 'ثبت‌نام تلفنی';
         }
-        $staffOverview['editUrl'] = url($workshopEditBase . '?edit=' . rawurlencode((string) $workshop['id']) . '&tab=new');
+        if ($canEditWorkshopDetails && !$archived) {
+            $staffOverview['editUrl'] = url($workshopEditBase . '?edit=' . rawurlencode((string) $workshop['id']) . '&tab=new');
+        }
         $people = function_exists('workshop_overview_people_lists')
           ? workshop_overview_people_lists($workshopEnrollmentsById[(string) $workshop['id']] ?? [])
           : ['approved' => [], 'pending' => []];
@@ -88,7 +93,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
         <?php
           $wid = (string) $workshop['id'];
           $tabName = 'wcard-' . $wid;
-          $canAddMemberHere = !$archived && !$phoneNotice && workshop_can_add_member(current_user());
+          $canAddMemberHere = !$archived && !$phoneNotice && $canManageWorkshopMembers;
           $doctorBoardOpen = $workshopRole === 'doctor' && $openDoctorPathId !== '' && $openDoctorPathId === $wid;
           $pathPeople = [];
           if ($workshopRole === 'doctor') {
@@ -106,8 +111,10 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
         ?>
         <div class="wcard-tabs">
           <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-summary" <?= $openTab === 'summary' ? 'checked' : '' ?>>
-          <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-files" <?= $openTab === 'files' ? 'checked' : '' ?>>
-          <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-enroll" <?= $openTab === 'enroll' ? 'checked' : '' ?>>
+          <?php if (!$workshopEditorOnly): ?>
+            <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-files" <?= $openTab === 'files' ? 'checked' : '' ?>>
+            <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-enroll" <?= $openTab === 'enroll' ? 'checked' : '' ?>>
+          <?php endif; ?>
           <?php if ($workshopRole === 'doctor'): ?>
             <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-path" <?= $openTab === 'path' ? 'checked' : '' ?>>
           <?php endif; ?>
@@ -115,20 +122,26 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
           <?php if ($canAddMemberHere): ?>
             <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-member">
           <?php endif; ?>
-          <?php if(workshop_can_add_member(current_user())): ?>
+          <?php if ($canManageWorkshopMembers): ?>
             <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-broadcast">
+          <?php endif; ?>
+          <?php if ($canEditWorkshopDetails): ?>
             <input type="radio" name="<?= e($tabName) ?>" id="<?= e($tabName) ?>-presenters">
           <?php endif; ?>
           <div class="wcard-tabbar">
             <label for="<?= e($tabName) ?>-summary">خلاصه</label>
-            <label for="<?= e($tabName) ?>-files">فایل جلسات</label>
-            <label for="<?= e($tabName) ?>-enroll">ثبت‌نام‌ها</label>
+            <?php if (!$workshopEditorOnly): ?>
+              <label for="<?= e($tabName) ?>-files">فایل جلسات</label>
+              <label for="<?= e($tabName) ?>-enroll">ثبت‌نام‌ها</label>
+            <?php endif; ?>
             <?php if ($workshopRole === 'doctor'): ?>
               <label for="<?= e($tabName) ?>-path">مسیر</label>
             <?php endif; ?>
             <label for="<?= e($tabName) ?>-info">جزئیات</label>
-            <?php if(workshop_can_add_member(current_user())): ?>
+            <?php if ($canManageWorkshopMembers): ?>
               <label for="<?= e($tabName) ?>-broadcast">پیامک گروهی</label>
+            <?php endif; ?>
+            <?php if ($canEditWorkshopDetails): ?>
               <label for="<?= e($tabName) ?>-presenters">اجراکنندگان کارگاه</label>
             <?php endif; ?>
             <?php if ($canAddMemberHere): ?>
@@ -147,13 +160,15 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
                 <a class="btn btn-outline btn-sm" href="<?= e(url($workshopEditBase . '?edit=' . $workshop['id'])) ?>#session-notes">یادداشت جلسات</a>
               <?php endif; ?>
             <?php endif; ?>
-            <?php if (!$archived): ?>
+            <?php if (!$archived && $canEditWorkshopDetails): ?>
               <a class="btn btn-outline btn-sm" href="<?= e(url($workshopEditBase . '?edit=' . $workshop['id'])) ?>#workshop-form"><?= $workshopRole === 'secretary' ? 'ویرایش / فایل' : 'ویرایش' ?></a>
               <form method="post" action="<?= e(url($workshopPostBase)) ?>">
                 <input type="hidden" name="action" value="toggle_enrollment">
                 <input type="hidden" name="id" value="<?= e($workshop['id']) ?>">
                 <button class="btn btn-outline btn-sm" type="submit"><?= !empty($workshop['enrollment_open']) ? 'بستن ثبت‌نام' : 'باز کردن ثبت‌نام' ?></button>
               </form>
+            <?php endif; ?>
+            <?php if (!$archived && !$workshopEditorOnly): ?>
               <form method="post" action="<?= e(url($workshopPostBase)) ?>" onsubmit="return confirm('تمام شود؟ ثبت‌نام جدید بسته می‌شود و در آرشیو می‌ماند.')">
                 <input type="hidden" name="action" value="close">
                 <input type="hidden" name="id" value="<?= e($workshop['id']) ?>">
@@ -167,16 +182,20 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
                 <button class="btn btn-outline btn-sm" type="submit">تسویه و پایان</button>
               </form>
             <?php endif; ?>
+            <?php if ($canEditWorkshopDetails): ?>
             <form method="post" action="<?= e(url($workshopPostBase)) ?>">
               <input type="hidden" name="action" value="toggle">
               <input type="hidden" name="id" value="<?= e($workshop['id']) ?>">
               <button class="btn btn-outline btn-sm" type="submit"><?= $workshop['is_published'] ? 'لغو انتشار' : 'انتشار' ?></button>
             </form>
+            <?php endif; ?>
+            <?php if (!$workshopEditorOnly): ?>
             <form method="post" action="<?= e(url($workshopPostBase)) ?>" onsubmit="return confirm('حذف شود؟')">
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= e($workshop['id']) ?>">
               <button class="btn btn-danger btn-sm" type="submit">حذف</button>
             </form>
+            <?php endif; ?>
           </div>
           </div>
           <?php if ($canAddMemberHere): ?>
@@ -184,12 +203,12 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
               <?php $memberWorkshop = $workshop; require __DIR__ . '/workshop_add_member_form.php'; ?>
             </div>
           <?php endif; ?>
-          <?php if(workshop_can_add_member(current_user())): ?>
+          <?php if ($canManageWorkshopMembers): ?>
             <div class="wcard-panel wcard-panel-broadcast">
               <?php $broadcastWorkshop=$workshop;require __DIR__.'/workshop_broadcast_form.php'; ?>
             </div>
           <?php endif; ?>
-          <?php if(workshop_can_add_member(current_user())): ?>
+          <?php if ($canEditWorkshopDetails): ?>
             <div class="wcard-panel wcard-panel-presenters">
               <?php $presenterWorkshop=$workshop;$presenterPostBase=$workshopPostBase;$presenterInline=true;require __DIR__.'/workshop_presenters_form.php';$presenterInline=false; ?>
             </div>
@@ -197,6 +216,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
           <div class="wcard-panel wcard-panel-summary">
             <?php require __DIR__.'/workshop_summary.php'; ?>
           </div>
+          <?php if (!$workshopEditorOnly): ?>
           <div class="wcard-panel wcard-panel-files">
             <?= workshop_session_file_lines_html($staffSessions, url($workshopMediaPost), $wid) ?>
             <?php if (isset($pdo) && $pdo instanceof PDO && function_exists('workshop_bundle_manage_lines')): ?>
@@ -213,6 +233,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
               ?>
             <?php endif; ?>
           </div>
+          <?php endif; ?>
           <?php if ($workshopRole === 'doctor'): ?>
             <div class="wcard-panel wcard-panel-path">
               <div class="workshop-path-people">

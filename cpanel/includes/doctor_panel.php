@@ -178,6 +178,10 @@ function doctor_nav(): array
     ]);
 
     require_once __DIR__ . '/outreach.php';
+    require_once __DIR__ . '/workshops.php';
+    if (workshop_can_edit(current_user())) {
+        $tail[] = ['type' => 'link', 'href' => '/secretary/workshops', 'label' => 'مدیریت کارگاه‌ها'];
+    }
     if (sms_operator_allowed(current_user())) {
         $tail[]=['type'=>'link','href'=>'/admin/sms-test','label'=>'تست پیامک'];
         $tail[]=['type'=>'link','href'=>'/admin/sms-broadcast','label'=>'پیامک همگانی'];
@@ -189,7 +193,7 @@ function doctor_nav(): array
         'نوبت‌ها و مراجعه‌کنندگان' => ['/doctor/appointments', '/doctor/appointment-history', '/doctor/availability', '/secretary/patients', '/doctor/patients', '/admin/outreach'],
         'پیام‌ها و اعلان‌ها' => ['/doctor/staff-messages', '/doctor/notifications'],
         'منشی‌ها' => ['/doctor/secretary-messages', '/doctor/staff-hours', '/doctor/secretary-tasks'],
-        'محتوا' => ['/doctor/articles', '/doctor/workshops', '/staff/excel-reports'],
+        'محتوا' => ['/doctor/articles', '/doctor/workshops', '/secretary/workshops', '/staff/excel-reports'],
         'مدیریت' => ['/secretary/therapists', '/admin/rooms', '/doctor/payouts', '/doctor/petty-cash'],
         'پیامک' => ['/admin/sms-test', '/admin/sms-broadcast', '/admin/sms-notify', '/admin/sms-settings'],
         'تنظیمات' => ['/doctor/profile', '/change-password'],
