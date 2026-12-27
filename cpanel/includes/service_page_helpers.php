@@ -258,7 +258,8 @@ function service_upcoming_banners(PDO $pdo, string $serviceKey): array
     }
     $banners = [];
     foreach ($rows as $promo) {
-        if (workshop_promo_phase($promo) === 'done') {
+        if (workshop_promo_phase($promo) === 'done'
+            || (isset(workshop_phone_notices()[$promo['id']]) && !workshop_can_enroll($promo))) {
             continue;
         }
         $banners[] = $promo;
@@ -271,6 +272,16 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
 {
     $GLOBALS['pageScripts'] = ($GLOBALS['pageScripts'] ?? '') . '<script src="' . e(url('/assets/js/home-workshop-banners.js')) . '?v=20260915a"></script>';
     $workshopBanners = service_upcoming_banners($pdo, $serviceKey);
+    $schemaPromo = null;
+    if ($serviceKey === 'individual') {
+        foreach ($workshopBanners as $index => $promo) {
+            if ($promo['id'] === 'schema-group') {
+                $schemaPromo = $promo;
+                unset($workshopBanners[$index]);
+                break;
+            }
+        }
+    }
     ob_start();
     ?>
     <section class="home-workshop-banners service-detail-workshop-banners" id="programs" aria-labelledby="upcoming-workshops-heading">
@@ -279,7 +290,7 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
           <h2 id="upcoming-workshops-heading">برنامه‌های پیش رو</h2>
         </div>
       </div>
-      <?php if ($serviceKey === 'individual') require __DIR__ . '/schema_group_banner.php'; ?>
+      <?php if ($schemaPromo) require __DIR__ . '/schema_group_banner.php'; ?>
       <?php if ($workshopBanners): ?>
         <div class="home-workshop-track">
           <?php foreach ($workshopBanners as $promo): ?>
@@ -291,7 +302,9 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
               $meta = trim(workshop_type_label((string) ($promo['type'] ?? '')) . ' · ' . (string) ($promo['doctor_name'] ?? '') . ' · ' . $when);
               $canApply = workshop_can_enroll($promo) && $phase !== 'done' && (string) ($promo['status'] ?? '') === 'PUBLISHED';
               $bannerSrc = workshop_promo_image_src($promo);
-              $blurb = workshop_promo_blurb($promo);
+              $phoneNotice = workshop_phone_notices()[$promo['id']] ?? null;
+              $applyUrl = $phoneNotice ? 'tel:' . $phoneNotice['phone'] : workshop_apply_url((string) $promo['id']);
+              $blurb = $phoneNotice ? '' : workshop_promo_blurb($promo);
               $notes = trim((string) ($promo['description'] ?? ''));
               $typeKey = workshop_tab_from_type((string) ($promo['type'] ?? ''));
             ?>
@@ -304,7 +317,7 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
               data-notes="<?= e($notes) ?>"
               data-meta="<?= e($meta) ?>"
               data-image="<?= e($bannerSrc) ?>"
-              data-apply="<?= e(workshop_apply_url((string) ($promo['id'] ?? ''))) ?>"
+              data-apply="<?= e($applyUrl) ?>"
               data-can-apply="<?= $canApply ? '1' : '0' ?>"
             >
               <img src="<?= e($bannerSrc) ?>" alt="<?= e((string) ($promo['title'] ?? 'بنر دوره')) ?>">
@@ -313,12 +326,12 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
               </span>
               <span class="home-workshop-badges">
                 <span class="home-workshop-badge home-workshop-badge--type-<?= e($typeKey) ?>"><?= e(workshop_type_label((string) ($promo['type'] ?? ''))) ?></span>
-                <span class="home-workshop-badge home-workshop-badge--<?= e($phase) ?>"><?= e(workshop_promo_phase_label($phase)) ?></span>
+                <span class="home-workshop-badge home-workshop-badge--<?= e($phase) ?>"><?= $phoneNotice ? 'در حال ثبت‌نام' : e(workshop_promo_phase_label($phase)) ?></span>
               </span>
             </button>
           <?php endforeach; ?>
         </div>
-      <?php elseif ($serviceKey !== 'individual'): ?>
+      <?php elseif (!$schemaPromo): ?>
         <p class="muted home-workshop-empty">به‌زودی دوره‌های جدید اینجا اعلام می‌شود.</p>
       <?php endif; ?>
     </section>

@@ -454,6 +454,7 @@ ob_start();
   var hintScheduled = document.querySelector(".session-media-hint-scheduled");
   var hasExistingMedia = <?= $editWorkshop && $workshopMedia ? 'true' : 'false' ?>;
   var locationInput = document.getElementById("workshop-location");
+  var isPhoneNotice = <?= isset(workshop_phone_notices()[$formData['id'] ?? '']) ? 'true' : 'false' ?>;
   var locationLatInput = document.getElementById("workshop-location-lat");
   var locationLngInput = document.getElementById("workshop-location-lng");
   var coordsHint = document.getElementById("workshop-coords-hint");
@@ -522,11 +523,15 @@ ob_start();
     if (hintOffline) hintOffline.style.display = isOffline ? "" : "none";
     if (hintScheduled) hintScheduled.style.display = isOffline ? "none" : "";
     if (locationInput) {
-      locationInput.required = t === "IN_PERSON";
+      locationInput.required = requiresWorkshopLocation();
     }
     if (isOffline && sessionRows && !sessionRows.children.length) {
       addSessionMediaRow();
     }
+  }
+
+  function requiresWorkshopLocation(){
+    return typeSelect.value === "IN_PERSON" && (!isPhoneNotice || enrollmentSelect.value === "closed");
   }
 
   function initWorkshopMap(){
@@ -662,12 +667,12 @@ ob_start();
           }
         }
       }
-      if (typeSelect && typeSelect.value === "IN_PERSON" && locationInput && !locationInput.value.trim()) {
+      if (requiresWorkshopLocation() && locationInput && !locationInput.value.trim()) {
         e.preventDefault();
         alert("آدرس محل برگزاری را بنویسید.");
         return;
       }
-      if (typeSelect && typeSelect.value === "IN_PERSON") {
+      if (requiresWorkshopLocation()) {
         var lat = locationLatInput && locationLatInput.value;
         var lng = locationLngInput && locationLngInput.value;
         if (!lat || !lng) {

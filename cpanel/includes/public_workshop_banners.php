@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/workshop_presenters.php';
-$mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
+$phoneNotices = workshop_phone_notices();
 ?>
       <section class="home-workshop-banners" id="home-workshop-banners" aria-labelledby="home-workshop-heading" style="margin-top:0">
         <div class="section-head">
@@ -15,27 +15,24 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
           </div>
         <?php endif; ?>
         <div class="home-workshop-track">
-            <?php $schemaPoster = url('/assets/img/workshops/schema-group-dec26.jpg') . '?v=096d5899'; ?>
-            <button type="button" class="home-workshop-banner" id="schema-group" data-workshop-banner
-                    data-title="گروه‌درمانی مبتنی بر طرحواره با دکتر حمید بهرامی‌زاده"
-                    data-meta="چهارشنبه‌ها · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸ یا ۰۲۱۸۶۱۲۷۱۱۴"
-                    data-image="<?= e($schemaPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
-              <img src="<?= e($schemaPoster) ?>" alt="" style="object-position:90% center">
-              <span class="home-workshop-caption"><strong>گروه‌درمانی مبتنی بر طرحواره</strong></span>
+          <?php foreach (workshop_phone_notice_banners($pdo) as $promo): ?>
+            <?php
+              $notice = $phoneNotices[$promo['id']];
+              $bannerSrc = workshop_promo_image_src($promo);
+              $contact = to_fa_digits(implode(' یا ', array_filter([$notice['phone'], $notice['alternate_phone']])));
+              $title = $promo['title'] . ' با ' . $promo['doctor_name'];
+            ?>
+            <button type="button" class="home-workshop-banner" id="<?= e($promo['id']) ?>" data-workshop-banner
+                    data-title="<?= e($title) ?>" data-notes="<?= e((string) $promo['description']) ?>"
+                    data-meta="<?= e('ثبت‌نام تلفنی ' . $contact) ?>"
+                    data-image="<?= e($bannerSrc) ?>" data-apply="<?= e('tel:' . $notice['phone']) ?>" data-can-apply="1">
+              <img src="<?= e($bannerSrc) ?>" alt=""<?= $promo['id'] === 'schema-group' ? ' style="object-position:90% center"' : '' ?>>
+              <span class="home-workshop-caption"><strong><?= e($title) ?></strong></span>
               <span class="home-workshop-badges">
                 <span class="home-workshop-badge">در حال ثبت‌نام</span>
               </span>
             </button>
-            <button type="button" class="home-workshop-banner" id="mbsr-51" data-workshop-banner
-                    data-title="کاهش استرس بر اساس بهوشیاری (MBSR) با دکتر شیوا گرانمایه‌پور"
-                    data-meta="دورهٔ پنجاه و یکم · ۸ جلسه · پنجشنبه‌ها از ساعت ۹:۳۰ تا ۱۲ · ثبت‌نام تلفنی ۰۹۱۰۱۳۸۷۸۳۸"
-                    data-image="<?= e($mbsrPoster) ?>" data-apply="tel:09101387838" data-can-apply="1">
-              <img src="<?= e($mbsrPoster) ?>" alt="">
-              <span class="home-workshop-caption"><strong>MBSR با دکتر شیوا گرانمایه‌پور</strong></span>
-              <span class="home-workshop-badges">
-                <span class="home-workshop-badge">در حال ثبت‌نام</span>
-              </span>
-            </button>
+          <?php endforeach; ?>
           <?php foreach ($workshopBanners as $promo): ?>
             <?php
               $phase = workshop_promo_phase($promo);

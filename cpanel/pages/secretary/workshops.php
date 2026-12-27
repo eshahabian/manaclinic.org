@@ -336,6 +336,7 @@ ob_start();
   var addSessionRowBtn = document.getElementById("add-session-media-row");
   var hasExistingMedia = <?= $editWorkshop && $workshopMedia ? 'true' : 'false' ?>;
   var locationInput = document.getElementById("workshop-location");
+  var isPhoneNotice = <?= isset(workshop_phone_notices()[$formData['id'] ?? '']) ? 'true' : 'false' ?>;
   var locationLatInput = document.getElementById("workshop-location-lat");
   var locationLngInput = document.getElementById("workshop-location-lng");
   var coordsHint = document.getElementById("workshop-coords-hint");
@@ -392,8 +393,11 @@ ob_start();
     }
     if (blockInPerson) blockInPerson.hidden = t !== "IN_PERSON";
     if (blockOnline) blockOnline.hidden = t !== "ONLINE";
-    if (locationInput) locationInput.required = t === "IN_PERSON";
+    if (locationInput) locationInput.required = requiresWorkshopLocation();
     if (isOffline && sessionRows && !sessionRows.children.length) addSessionMediaRow();
+  }
+  function requiresWorkshopLocation(){
+    return typeSelect.value === "IN_PERSON" && (!isPhoneNotice || enrollmentSelect.value === "closed");
   }
   function initWorkshopMap(){
     if (mapInstance || !window.L) return;
@@ -455,7 +459,7 @@ ob_start();
       } else {
         syncJalali("extra-session-date-view", "extra-session-date");
       }
-      if (t === "IN_PERSON") {
+      if (requiresWorkshopLocation()) {
         if (locationInput && !locationInput.value.trim()) { e.preventDefault(); alert("آدرس را بنویسید."); return; }
         if (!locationLatInput.value || !locationLngInput.value) { e.preventDefault(); alert("موقعیت روی نقشه را انتخاب کنید."); }
       }

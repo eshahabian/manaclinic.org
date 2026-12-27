@@ -4,6 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/workshops.php';
 
 $workshopId = trim((string) ($_GET['id'] ?? ''));
+if (isset(workshop_phone_notices()[$workshopId])) {
+    redirect('/workshops#' . $workshopId);
+}
 $applyPath = $workshopId !== '' ? '/workshops/apply?id=' . rawurlencode($workshopId) : '/';
 $user = current_user();
 if (!$user) {

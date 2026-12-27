@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/wallet.php';
+require_once __DIR__ . '/workshop_phone_notices.php';
 
 function ensure_workshop_schema(PDO $pdo): void
 {
@@ -63,6 +64,11 @@ function ensure_workshop_schema(PDO $pdo): void
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ");
     workshop_ensure_columns($pdo);
+    try {
+        workshop_import_phone_notices($pdo);
+    } catch (Throwable $e) {
+        error_log('Workshop phone notice import failed: ' . $e->getCode());
+    }
     workshop_sync_publish_flags($pdo);
     ensure_workshop_session_notes_schema($pdo);
     require_once __DIR__ . '/workshop_path.php';
@@ -375,7 +381,8 @@ function workshop_close_action_label(array $workshop): string
 function workshop_patient_list_sql(string $alias = 'w'): string
 {
     $a = $alias;
-    return "{$a}.is_published = 1 AND {$a}.status NOT IN ('CANCELLED', 'COMPLETED') AND " . workshop_sql_not_ended($a);
+    return "{$a}.is_published = 1 AND {$a}.id NOT IN ('schema-group', 'mbsr-51')"
+        . " AND {$a}.status NOT IN ('CANCELLED', 'COMPLETED') AND " . workshop_sql_not_ended($a);
 }
 
 /** کارگاه‌هایی که مراجعه‌کننده هنوز می‌تواند ثبت‌نام کند (تا دکتر ببندد) */
@@ -707,10 +714,12 @@ function workshop_save_fields_from_post(array $existing = []): array
     if ($type === 'ONLINE' && trim(post('meeting_url')) === '') {
         throw new RuntimeException('برای کارگاه آنلاین، لینک جلسه الزامی است.');
     }
-    if ($type === 'IN_PERSON' && trim(post('location')) === '') {
+    $requiresLocation = $type === 'IN_PERSON'
+        && !($enrollmentOpen && isset(workshop_phone_notices()[$existing['id'] ?? '']));
+    if ($requiresLocation && trim(post('location')) === '') {
         throw new RuntimeException('برای کارگاه حضوری، آدرس محل برگزاری را بنویسید.');
     }
-    if ($type === 'IN_PERSON') {
+    if ($requiresLocation) {
         $latRaw = trim(post('location_lat'));
         $lngRaw = trim(post('location_lng'));
         if ($latRaw === '' || $lngRaw === '') {
@@ -1893,6 +1902,7 @@ function workshop_home_banners(PDO $pdo, ?int $limit = 3): array
           " . workshop_active_doctor_join('w') . "
           JOIN users u ON u.id = dp.user_id
           WHERE w.is_published = 1
+            AND w.id NOT IN ('schema-group', 'mbsr-51')
             AND w.status IN ('PUBLISHED','COMPLETED')
           ORDER BY w.created_at DESC, w.id DESC
           {$limitSql}
@@ -1968,11 +1978,11 @@ function workshop_archive_expired(PDO $pdo): void
 
 function workshop_tab_for_row(array $workshop, bool $separateRegistration = false): string
 {
-    if ($separateRegistration && workshop_can_enroll($workshop)) {
-        return 'registration';
-    }
     if (workshop_is_archived($workshop)) {
         return 'archive';
+    }
+    if ($separateRegistration && workshop_can_enroll($workshop)) {
+        return 'registration';
     }
     return workshop_tab_from_type((string) ($workshop['type'] ?? ''));
 }
