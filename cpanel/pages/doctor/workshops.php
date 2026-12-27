@@ -98,7 +98,7 @@ if ($editWorkshop) {
 } else {
     $binderInitial = '';
 }
-$activeBinder = $binderInitial !== '' ? $binderInitial : 'in-person';
+$activeBinder = $binderInitial !== '' ? $binderInitial : 'new';
 
 $doctorWallet = ensure_wallet($pdo, doctor_ctx_user_id($ctx));
 $flash = flash_get();
@@ -107,14 +107,6 @@ $formAction = $editWorkshop ? 'update' : 'create';
 $formTitle = $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید';
 $formSubmit = $editWorkshop ? 'ذخیره تغییرات' : 'ایجاد کارگاه';
 $formData = $editWorkshop ?: [];
-
-if ($editWorkshop) {
-    $startParts = workshop_datetime_parts((string) $editWorkshop['starts_at']);
-    $endParts = workshop_datetime_parts((string) $editWorkshop['ends_at']);
-} else {
-    $startParts = ['date' => '', 'time' => '10:00', 'jalali' => ''];
-    $endParts = ['date' => '', 'time' => '18:00', 'jalali' => ''];
-}
 
 $workshopMedia = [];
 $workshopSessions = [];
@@ -161,6 +153,9 @@ ob_start();
 
 <div class="binder-tile" data-binder-tabs data-binder-initial="<?= e($activeBinder) ?>" data-binder-tone="<?= e($activeBinder) ?>" style="margin-top:1.5rem">
   <div class="binder-tabs" role="tablist" aria-label="دسته‌بندی کارگاه‌ها">
+    <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
+      <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
+    </button>
     <button type="button" class="binder-tab binder-tab-in-person<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" role="tab" data-binder-tab="in-person" aria-selected="<?= $activeBinder === 'in-person' ? 'true' : 'false' ?>">
       حضوری <span class="binder-tab-count"><?= count($grouped['in-person']) ?></span>
     </button>
@@ -169,9 +164,6 @@ ob_start();
     </button>
     <button type="button" class="binder-tab binder-tab-offline<?= $activeBinder === 'offline' ? ' is-active' : '' ?>" role="tab" data-binder-tab="offline" aria-selected="<?= $activeBinder === 'offline' ? 'true' : 'false' ?>">
       آفلاین <span class="binder-tab-count"><?= count($grouped['offline']) ?></span>
-    </button>
-    <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
-      <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-archive<?= $activeBinder === 'archive' ? ' is-active' : '' ?>" role="tab" data-binder-tab="archive" aria-selected="<?= $activeBinder === 'archive' ? 'true' : 'false' ?>">
       آرشیو <span class="binder-tab-count"><?= count($grouped['archive']) ?></span>
@@ -223,33 +215,7 @@ ob_start();
       <?php endforeach; ?>
     </select>
   </div>
-  <div id="field-schedule" class="workshop-type-block">
-    <div class="grid-2">
-      <div>
-        <label class="label">شروع — تاریخ (شمسی)</label>
-        <input class="input workshop-date-view" type="text" id="workshop-start-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly placeholder="انتخاب تاریخ" value="<?= e($startParts['jalali']) ?>">
-        <input type="hidden" name="start_date" id="workshop-start-date" value="<?= e($startParts['date']) ?>">
-      </div>
-      <div>
-        <label class="label">شروع — ساعت</label>
-        <input class="input" type="time" name="start_time" id="workshop-start-time" value="<?= e($startParts['time']) ?>">
-      </div>
-    </div>
-    <div class="grid-2" style="margin-top:.75rem">
-      <div>
-        <label class="label">پایان — تاریخ (شمسی)</label>
-        <input class="input workshop-date-view" type="text" id="workshop-end-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly placeholder="انتخاب تاریخ" value="<?= e($endParts['jalali']) ?>">
-        <input type="hidden" name="end_date" id="workshop-end-date" value="<?= e($endParts['date']) ?>">
-      </div>
-      <div>
-        <label class="label">پایان — ساعت</label>
-        <input class="input" type="time" name="end_time" id="workshop-end-time" value="<?= e($endParts['time']) ?>">
-      </div>
-    </div>
-    <div style="margin-top:.75rem">
-      <?= workshop_session_interval_field_html($formData['session_interval'] ?? null, !$editWorkshop) ?>
-    </div>
-  </div>
+  <?= workshop_registration_schedule_fields_html($formData) ?>
   <div class="grid-2">
     <div>
       <label class="label">هزینه (تومان)</label>
@@ -475,6 +441,7 @@ ob_start();
 
   var typeSelect = document.getElementById("workshop-type");
   var blockSchedule = document.getElementById("field-schedule");
+  var enrollmentSelect = document.getElementById("workshop-enrollment-state");
   var blockInPerson = document.getElementById("field-in-person");
   var blockOnline = document.getElementById("field-online");
   var sessionRows = document.getElementById("session-media-rows");
@@ -482,10 +449,6 @@ ob_start();
   var addSessionRowBtn = document.getElementById("add-session-media-row");
   var hintOffline = document.querySelector(".session-media-hint-offline");
   var hintScheduled = document.querySelector(".session-media-hint-scheduled");
-  var startView = document.getElementById("workshop-start-date-view");
-  var endView = document.getElementById("workshop-end-date-view");
-  var startTime = document.getElementById("workshop-start-time");
-  var endTime = document.getElementById("workshop-end-time");
   var hasExistingMedia = <?= $editWorkshop && $workshopMedia ? 'true' : 'false' ?>;
   var locationInput = document.getElementById("workshop-location");
   var locationLatInput = document.getElementById("workshop-location-lat");
@@ -544,7 +507,10 @@ ob_start();
     if (!typeSelect) return;
     var t = typeSelect.value;
     var isOffline = t === "OFFLINE";
-    if (blockSchedule) blockSchedule.hidden = isOffline;
+    if (blockSchedule) {
+      blockSchedule.hidden = isOffline;
+      blockSchedule.disabled = isOffline || enrollmentSelect.value === "open";
+    }
     if (blockInPerson) blockInPerson.hidden = t !== "IN_PERSON";
     if (blockOnline) blockOnline.hidden = t !== "ONLINE";
     if (hintOffline) hintOffline.style.display = isOffline ? "" : "none";
@@ -552,10 +518,6 @@ ob_start();
     if (locationInput) {
       locationInput.required = t === "IN_PERSON";
     }
-    if (startView) startView.required = !isOffline;
-    if (endView) endView.required = !isOffline;
-    if (startTime) startTime.required = !isOffline;
-    if (endTime) endTime.required = !isOffline;
     if (isOffline && sessionRows && !sessionRows.children.length) {
       addSessionMediaRow();
     }
@@ -608,8 +570,10 @@ ob_start();
     syncTypeBlocks();
   }
 
+  enrollmentSelect.addEventListener("change", syncTypeBlocks);
+
   jalaliDatepicker.startWatch({
-    selector: ".workshop-date-view",
+    selector: ".workshop-date-view:not(:disabled)",
     time: false,
     hideAfterChange: true,
     showTodayBtn: true,
@@ -647,14 +611,16 @@ ob_start();
     form.addEventListener("submit", function(e){
       var t = typeSelect ? typeSelect.value : "";
       if (t !== "OFFLINE") {
-        syncJalali("workshop-start-date-view", "workshop-start-date");
-        syncJalali("workshop-end-date-view", "workshop-end-date");
-        var sd = document.getElementById("workshop-start-date");
-        var ed = document.getElementById("workshop-end-date");
-        if (!sd || !sd.value || !ed || !ed.value) {
-          e.preventDefault();
-          alert("تاریخ شروع و پایان را از تقویم شمسی انتخاب کنید.");
-          return;
+        if (enrollmentSelect.value === "closed") {
+          syncJalali("workshop-start-date-view", "workshop-start-date");
+          syncJalali("workshop-end-date-view", "workshop-end-date");
+          var sd = document.getElementById("workshop-start-date");
+          var ed = document.getElementById("workshop-end-date");
+          if (!sd || !sd.value || !ed || !ed.value) {
+            e.preventDefault();
+            alert("تاریخ شروع و پایان را از تقویم شمسی انتخاب کنید.");
+            return;
+          }
         }
         if (sessionRows) {
           var invalidScheduled = false;

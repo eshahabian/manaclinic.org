@@ -189,6 +189,9 @@ function workshop_offline_datetimes(): array
     ];
 }
 
+// Existing workshop columns are NOT NULL. Dates before 1970-01-02 are not scheduled.
+const WORKSHOP_UNSCHEDULED_DATETIME = '1970-01-01 00:00:01';
+
 function workshop_is_offline(string $type): bool
 {
     return $type === 'OFFLINE';
@@ -301,6 +304,22 @@ function workshop_datetime_ts(?string $value): ?int
     }
 
     return $ts;
+}
+
+function workshop_has_schedule(array $workshop): bool
+{
+    $start = workshop_datetime_ts($workshop['starts_at'] ?? null);
+    $end = workshop_datetime_ts($workshop['ends_at'] ?? null);
+    return $start !== null && $end !== null && $end > $start;
+}
+
+function workshop_schedule_label(array $workshop): string
+{
+    if (!workshop_has_schedule($workshop)) {
+        return 'زمان برگزاری هنوز تعیین نشده است';
+    }
+
+    return format_workshop_datetime_fa($workshop['starts_at']) . ' تا ' . format_workshop_datetime_fa($workshop['ends_at']);
 }
 
 /** SQL: کارگاه زمان‌دار که پایانش گذشته (تاریخ خالی آرشیو نیست) */
@@ -448,18 +467,19 @@ function patient_workshop_nav_counts(PDO $pdo, string $patientId): array
       WHERE patient_id = ? AND status IN ("CONFIRMED","COMPLETED")
     ');
     $mine->execute([$patientId]);
+    $upcomingSql = "w.type <> 'OFFLINE' AND (w.starts_at > NOW() OR w.starts_at = '" . WORKSHOP_UNSCHEDULED_DATETIME . "')";
     $ongoing = $pdo->prepare('
       SELECT COUNT(*) FROM workshops w
       ' . workshop_active_doctor_join('w') . '
       WHERE ' . workshop_patient_list_sql('w') . '
-        AND NOT (w.type <> "OFFLINE" AND w.starts_at > NOW())
+        AND NOT (' . $upcomingSql . ')
     ');
     $ongoing->execute();
     $fresh = $pdo->prepare('
       SELECT COUNT(*) FROM workshops w
       ' . workshop_active_doctor_join('w') . '
       WHERE ' . workshop_patient_list_sql('w') . '
-        AND w.type <> "OFFLINE" AND w.starts_at > NOW()
+        AND ' . $upcomingSql . '
     ');
     $fresh->execute();
     return [
@@ -554,8 +574,8 @@ function workshop_notify_doctors(
     if (workshop_is_offline($type)) {
         $body = "«{$creatorName}» دوره آفلاین «{$title}» منتشر کرد{$ownerHint}. در بخش خدمات سایت اعلام می‌شود و مراجعه‌کنندگان از پیام‌ها مطلع می‌شوند.";
     } else {
-        $when = format_fa_datetime($startsAt);
-        $body = "«{$creatorName}» کارگاه {$typeLabel} «{$title}» ({$when}) منتشر کرد{$ownerHint}. در بخش خدمات سایت اعلام می‌شود و مراجعه‌کنندگان از پیام‌ها مطلع می‌شوند.";
+        $when = workshop_datetime_ts($startsAt) !== null ? ' (' . format_fa_datetime($startsAt) . ')' : '';
+        $body = "«{$creatorName}» کارگاه {$typeLabel} «{$title}»{$when} منتشر کرد{$ownerHint}. در بخش خدمات سایت اعلام می‌شود.";
     }
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $userId) {
         notify_user(
@@ -601,9 +621,9 @@ function workshop_notify_patients(
         $notifTitle = 'دوره جدید: ' . $title;
         $body = "دوره آفلاین «{$title}» اعلام شد. برای دیدن جزئیات و ثبت‌نام روی مشاهده بزنید؛ دوره‌ها از بخش خدمات سایت هم قابل ثبت‌نام هستند.";
     } else {
-        $when = format_fa_datetime($startsAt);
+        $when = workshop_datetime_ts($startsAt) !== null ? ' (' . format_fa_datetime($startsAt) . ')' : '';
         $notifTitle = 'کارگاه جدید: ' . $title;
-        $body = "کارگاه {$typeLabel} «{$title}» ({$when}) اعلام شد. برای دیدن جزئیات و ثبت‌نام روی مشاهده بزنید؛ کارگاه‌ها از بخش خدمات سایت هم قابل ثبت‌نام هستند.";
+        $body = "کارگاه {$typeLabel} «{$title}»{$when} اعلام شد. برای دیدن جزئیات و ثبت‌نام روی مشاهده بزنید؛ کارگاه‌ها از بخش خدمات سایت هم قابل ثبت‌نام هستند.";
     }
     $stmt = $pdo->prepare("SELECT id FROM users WHERE role = 'PATIENT'");
     $stmt->execute();
@@ -637,7 +657,7 @@ function workshop_price_from_input(string $value): int
     return (int) $digits;
 }
 
-function workshop_save_fields_from_post(): array
+function workshop_save_fields_from_post(array $existing = []): array
 {
     $title = trim(post('title'));
     $type = post('type');
@@ -649,6 +669,11 @@ function workshop_save_fields_from_post(): array
     $capacityRaw = trim(post('capacity'));
     $capacity = $capacityRaw === '' ? null : max(1, (int) $capacityRaw);
     $published = isset($_POST['published']);
+    $enrollment = post('enrollment_state');
+    if (!in_array($enrollment, ['', 'open', 'closed'], true)) {
+        throw new RuntimeException('وضعیت ثبت‌نام معتبر نیست.');
+    }
+    $enrollmentOpen = $enrollment === '' ? (bool) ($existing['enrollment_open'] ?? true) : $enrollment === 'open';
 
     if ($title === '' || !in_array($type, ['IN_PERSON', 'ONLINE', 'OFFLINE'], true)) {
         throw new RuntimeException('اطلاعات کارگاه ناقص است.');
@@ -658,7 +683,14 @@ function workshop_save_fields_from_post(): array
         $placeholders = workshop_offline_datetimes();
         $startsAt = $placeholders['starts_at'];
         $endsAt = $placeholders['ends_at'];
+    } elseif ($enrollment === 'open') {
+        $hasSavedSchedule = !workshop_is_offline((string) ($existing['type'] ?? '')) && workshop_has_schedule($existing);
+        $startsAt = $hasSavedSchedule ? $existing['starts_at'] : WORKSHOP_UNSCHEDULED_DATETIME;
+        $endsAt = $hasSavedSchedule ? $existing['ends_at'] : WORKSHOP_UNSCHEDULED_DATETIME;
     } else {
+        if ($enrollment === 'closed' && ($startTime === '' || $endTime === '')) {
+            throw new RuntimeException('ساعت شروع و پایان کارگاه را وارد کنید.');
+        }
         $startsAt = workshop_datetime_from_post($startDate, $startTime);
         $endsAt = workshop_datetime_from_post($endDate, $endTime);
         if (strtotime($endsAt) <= strtotime($startsAt)) {
@@ -680,9 +712,9 @@ function workshop_save_fields_from_post(): array
         }
     }
 
-    $sessionInterval = workshop_is_offline($type)
-        ? 'DAILY'
-        : workshop_session_interval_normalize(post('session_interval'));
+    $sessionInterval = workshop_is_offline($type) ? 'DAILY' : workshop_session_interval_normalize(
+        $enrollment === 'open' ? ($existing['session_interval'] ?? 'WEEKLY') : post('session_interval')
+    );
 
     [$location, $meetingUrl, $contentUrl, $locationLat, $locationLng] = workshop_type_urls_from_post($type);
     $groupUrl = trim(post('group_url')) ?: null;
@@ -699,6 +731,7 @@ function workshop_save_fields_from_post(): array
         'price' => $price,
         'capacity' => $capacity,
         'published' => $published,
+        'enrollment_open' => $enrollmentOpen,
         'items_to_bring' => trim(post('items_to_bring')) ?: null,
         'notes' => trim(post('notes')) ?: null,
         'description' => trim(post('description')) ?: null,
@@ -920,7 +953,9 @@ function workshop_datetime_from_post(string $date, string $time): string
         throw new RuntimeException('تاریخ را از تقویم شمسی انتخاب کنید.');
     }
     $dt = $date . ' ' . workshop_normalize_time($time);
-    if (!strtotime($dt)) {
+    [$year, $month, $day] = array_map('intval', explode('-', $date));
+    if (!checkdate($month, $day, $year) || workshop_datetime_ts($dt) === null
+        || !preg_match('/ (?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d$/D', $dt)) {
         throw new RuntimeException('زمان کارگاه نامعتبر است.');
     }
     return $dt;
@@ -967,7 +1002,7 @@ function enrollment_status_label(string $status): string
 
 function workshop_refund_allowed(string $startsAt): bool
 {
-    return strtotime($startsAt) - time() >= 24 * 3600;
+    return $startsAt === WORKSHOP_UNSCHEDULED_DATETIME || strtotime($startsAt) - time() >= 24 * 3600;
 }
 
 function workshop_enrollment_count(PDO $pdo, string $workshopId): int
@@ -1009,8 +1044,8 @@ function workshop_type_urls_from_post(string $type): array
 
 function workshop_datetime_parts(string $datetime): array
 {
-    $ts = strtotime($datetime);
-    if (!$ts) {
+    $ts = workshop_datetime_ts($datetime);
+    if ($ts === null) {
         return ['date' => '', 'time' => '', 'jalali' => ''];
     }
     $ymd = date('Y-m-d', $ts);
@@ -1022,6 +1057,42 @@ function workshop_datetime_parts(string $datetime): array
     );
     $jalali = $jy . '/' . $jm . '/' . $jd;
     return ['date' => $ymd, 'time' => $time, 'jalali' => $jalali];
+}
+
+function workshop_registration_schedule_fields_html(array $workshop): string
+{
+    $open = !empty($workshop['enrollment_open'] ?? true);
+    $offline = workshop_is_offline((string) ($workshop['type'] ?? ''));
+    ob_start();
+    ?>
+    <div>
+      <label class="label" for="workshop-enrollment-state">وضعیت ثبت‌نام</label>
+      <select class="input" name="enrollment_state" id="workshop-enrollment-state" required>
+        <option value="open"<?= $open ? ' selected' : '' ?>>در حال ثبت‌نام</option>
+        <option value="closed"<?= !$open ? ' selected' : '' ?>>اتمام ثبت‌نام</option>
+      </select>
+    </div>
+    <fieldset id="field-schedule" class="workshop-type-block" style="border:0;padding:0;margin:0;min-width:0"<?= $offline ? ' hidden' : '' ?><?= $open || $offline ? ' disabled' : '' ?>>
+      <?php foreach (['start' => ['شروع', 'starts_at'], 'end' => ['پایان', 'ends_at']] as $key => [$label, $column]): ?>
+        <?php $parts = workshop_datetime_parts($offline ? '' : (string) ($workshop[$column] ?? '')); ?>
+        <div class="grid-2"<?= $key === 'end' ? ' style="margin-top:.75rem"' : '' ?>>
+          <div>
+            <label class="label" for="workshop-<?= $key ?>-date-view"><?= $label ?> — تاریخ (شمسی)</label>
+            <input class="input workshop-date-view" type="text" id="workshop-<?= $key ?>-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly placeholder="انتخاب تاریخ" value="<?= e($parts['jalali']) ?>">
+            <input type="hidden" name="<?= $key ?>_date" id="workshop-<?= $key ?>-date" value="<?= e($parts['date']) ?>">
+          </div>
+          <div>
+            <label class="label" for="workshop-<?= $key ?>-time"><?= $label ?> — ساعت</label>
+            <input class="input" type="time" name="<?= $key ?>_time" id="workshop-<?= $key ?>-time" value="<?= e($parts['time']) ?>" required>
+          </div>
+        </div>
+      <?php endforeach; ?>
+      <div style="margin-top:.75rem">
+        <?= workshop_session_interval_field_html($workshop['session_interval'] ?? null, $workshop === []) ?>
+      </div>
+    </fieldset>
+    <?php
+    return (string) ob_get_clean();
 }
 
 /**
@@ -1075,7 +1146,7 @@ function confirm_workshop_payment(PDO $pdo, array $paymentRow): void
         }
     }
 
-    $when = format_fa_datetime((string) $row['starts_at']);
+    $when = format_workshop_datetime_fa((string) $row['starts_at']);
     $patientName = (string) $row['patient_name'];
     $awaiting = (string) ($row['enrollment_status'] ?? '') === 'PENDING_PAYMENT';
     $payNote = $awaiting
@@ -1292,7 +1363,7 @@ function workshop_enroll_by_staff(PDO $pdo, string $workshopId, string $patientI
 
     try { $memberSmsResult = workshop_notify_member_joined($pdo, $enrollmentId, $existing ? cuid() : ''); } catch (Throwable $e) { error_log('Workshop member notice: ' . $e->getMessage()); }
 
-    $when = format_fa_datetime((string) $workshop['starts_at']);
+    $when = format_workshop_datetime_fa((string) $workshop['starts_at']);
     $patientName = (string) $patient['name'];
     $title = (string) $workshop['title'];
     notify_role(
@@ -1454,7 +1525,7 @@ function workshop_mark_paid_by_staff(PDO $pdo, string $enrollmentId, string $sta
     }
 
     if ($wasUnpaid) {
-        $when = format_fa_datetime((string) $row['starts_at']);
+        $when = format_workshop_datetime_fa((string) $row['starts_at']);
         require_once __DIR__ . '/notifications.php';
         notify_role(
             $pdo,
@@ -1782,8 +1853,8 @@ function workshop_promo_phase(array $workshop): string
     if (workshop_is_offline((string) ($workshop['type'] ?? ''))) {
         return 'ongoing';
     }
-    $start = strtotime((string) ($workshop['starts_at'] ?? ''));
-    if ($start !== false && $start > time()) {
+    $start = workshop_datetime_ts($workshop['starts_at'] ?? null);
+    if (($workshop['starts_at'] ?? '') === WORKSHOP_UNSCHEDULED_DATETIME || ($start !== null && $start > time())) {
         return 'upcoming';
     }
 
@@ -1860,7 +1931,7 @@ function workshop_archive_expired(PDO $pdo): void
           UPDATE workshops
           SET status = 'PUBLISHED'
           WHERE status = 'COMPLETED'
-            AND (ends_at IS NULL OR ends_at < '1970-01-02')
+            AND (ends_at IS NULL OR (ends_at < '1970-01-02' AND ends_at <> '" . WORKSHOP_UNSCHEDULED_DATETIME . "'))
         ");
     } catch (Throwable $e) {
         // ستون یا enum قدیمی — ادامه بده

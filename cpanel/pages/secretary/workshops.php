@@ -49,7 +49,7 @@ if ($editWorkshop) {
 } else {
     $binderInitial = '';
 }
-$activeBinder = $binderInitial !== '' ? $binderInitial : 'in-person';
+$activeBinder = $binderInitial !== '' ? $binderInitial : 'new';
 
 $enrollPatients = $pdo->query("
   SELECT u.id, u.name, u.username, u.phone
@@ -72,14 +72,6 @@ $formTitle = $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدی�
 $formSubmit = $editWorkshop ? 'ذخیره تغییرات' : 'ایجاد کارگاه';
 $formData = $editWorkshop ?: [];
 $selectedDoctorId = (string) ($formData['doctor_id'] ?? '');
-
-if ($editWorkshop) {
-    $startParts = workshop_datetime_parts((string) $editWorkshop['starts_at']);
-    $endParts = workshop_datetime_parts((string) $editWorkshop['ends_at']);
-} else {
-    $startParts = ['date' => '', 'time' => '10:00', 'jalali' => ''];
-    $endParts = ['date' => '', 'time' => '18:00', 'jalali' => ''];
-}
 
 $workshopMedia = [];
 $workshopSessions = [];
@@ -114,6 +106,9 @@ ob_start();
 
 <div class="binder-tile" data-binder-tabs data-binder-initial="<?= e($activeBinder) ?>" data-binder-tone="<?= e($activeBinder) ?>" style="margin-top:1.5rem">
   <div class="binder-tabs" role="tablist" aria-label="دسته‌بندی کارگاه‌ها">
+    <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
+      <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
+    </button>
     <button type="button" class="binder-tab binder-tab-in-person<?= $activeBinder === 'in-person' ? ' is-active' : '' ?>" role="tab" data-binder-tab="in-person" aria-selected="<?= $activeBinder === 'in-person' ? 'true' : 'false' ?>">
       حضوری <span class="binder-tab-count"><?= count($grouped['in-person']) ?></span>
     </button>
@@ -125,9 +120,6 @@ ob_start();
     </button>
     <button type="button" class="binder-tab binder-tab-appts<?= $activeBinder === 'enroll' ? ' is-active' : '' ?>" role="tab" data-binder-tab="enroll" data-binder-tone="appts" aria-selected="<?= $activeBinder === 'enroll' ? 'true' : 'false' ?>">
       ثبت ورودی <span class="binder-tab-count"><?= count($recentEnrollments) ?></span>
-    </button>
-    <button type="button" class="binder-tab binder-tab-new<?= $activeBinder === 'new' ? ' is-active' : '' ?>" role="tab" data-binder-tab="new" aria-selected="<?= $activeBinder === 'new' ? 'true' : 'false' ?>">
-      <?= $editWorkshop ? 'ویرایش کارگاه' : 'کارگاه جدید' ?>
     </button>
     <button type="button" class="binder-tab binder-tab-archive<?= $activeBinder === 'archive' ? ' is-active' : '' ?>" role="tab" data-binder-tab="archive" aria-selected="<?= $activeBinder === 'archive' ? 'true' : 'false' ?>">
       آرشیو <span class="binder-tab-count"><?= count($grouped['archive']) ?></span>
@@ -245,8 +237,8 @@ ob_start();
   </div>
 
   <div>
-    <label class="label">درمانگر مسئول</label>
-    <select class="input" name="doctor_id" required>
+    <label class="label" for="workshop-doctor-id">درمانگر مسئول</label>
+    <select class="input" name="doctor_id" id="workshop-doctor-id" required>
       <option value="">انتخاب درمانگر...</option>
       <?php foreach ($doctors as $doc): ?>
         <option value="<?= e($doc['id']) ?>"<?= $selectedDoctorId === $doc['id'] ? ' selected' : '' ?>><?= e($doc['name']) ?></option>
@@ -269,33 +261,7 @@ ob_start();
       <?php endforeach; ?>
     </select>
   </div>
-  <div id="field-schedule" class="workshop-type-block">
-    <div class="grid-2">
-      <div>
-        <label class="label">شروع — تاریخ (شمسی)</label>
-        <input class="input workshop-date-view" type="text" id="workshop-start-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly placeholder="انتخاب تاریخ" value="<?= e($startParts['jalali']) ?>">
-        <input type="hidden" name="start_date" id="workshop-start-date" value="<?= e($startParts['date']) ?>">
-      </div>
-      <div>
-        <label class="label">شروع — ساعت</label>
-        <input class="input" type="time" name="start_time" id="workshop-start-time" value="<?= e($startParts['time']) ?>">
-      </div>
-    </div>
-    <div class="grid-2" style="margin-top:.75rem">
-      <div>
-        <label class="label">پایان — تاریخ (شمسی)</label>
-        <input class="input workshop-date-view" type="text" id="workshop-end-date-view" data-jdp data-jdp-only-date autocomplete="off" readonly placeholder="انتخاب تاریخ" value="<?= e($endParts['jalali']) ?>">
-        <input type="hidden" name="end_date" id="workshop-end-date" value="<?= e($endParts['date']) ?>">
-      </div>
-      <div>
-        <label class="label">پایان — ساعت</label>
-        <input class="input" type="time" name="end_time" id="workshop-end-time" value="<?= e($endParts['time']) ?>">
-      </div>
-    </div>
-    <div style="margin-top:.75rem">
-      <?= workshop_session_interval_field_html($formData['session_interval'] ?? null, !$editWorkshop) ?>
-    </div>
-  </div>
+  <?= workshop_registration_schedule_fields_html($formData) ?>
   <div class="grid-2">
     <div>
       <label class="label">هزینه (تومان)</label>
@@ -406,6 +372,10 @@ ob_start();
 <script>
 (function(){
   if (window.enhanceSearchSelect) {
+    var doctorSelect = document.getElementById("workshop-doctor-id");
+    enhanceSearchSelect(doctorSelect, { placeholder: "جستجو یا انتخاب درمانگر" });
+    var doctorPicker = doctorSelect.parentElement.querySelector(".search-select-input");
+    if (doctorPicker) doctorPicker.setAttribute("aria-label", "درمانگر مسئول");
     enhanceSearchSelect(document.getElementById("enroll_patient_id"), { placeholder: "جستجو با نام، نام کاربری یا شماره موبایل" });
     enhanceSearchSelect(document.getElementById("enroll_workshop_id"), { placeholder: "جستجو یا انتخاب کارگاه" });
   }
@@ -424,15 +394,12 @@ ob_start();
 
   var typeSelect = document.getElementById("workshop-type");
   var blockSchedule = document.getElementById("field-schedule");
+  var enrollmentSelect = document.getElementById("workshop-enrollment-state");
   var blockInPerson = document.getElementById("field-in-person");
   var blockOnline = document.getElementById("field-online");
   var sessionRows = document.getElementById("session-media-rows");
   var sessionRowTemplate = document.getElementById("session-media-row-template");
   var addSessionRowBtn = document.getElementById("add-session-media-row");
-  var startView = document.getElementById("workshop-start-date-view");
-  var endView = document.getElementById("workshop-end-date-view");
-  var startTime = document.getElementById("workshop-start-time");
-  var endTime = document.getElementById("workshop-end-time");
   var hasExistingMedia = <?= $editWorkshop && $workshopMedia ? 'true' : 'false' ?>;
   var locationInput = document.getElementById("workshop-location");
   var locationLatInput = document.getElementById("workshop-location-lat");
@@ -482,14 +449,13 @@ ob_start();
     if (!typeSelect) return;
     var t = typeSelect.value;
     var isOffline = t === "OFFLINE";
-    if (blockSchedule) blockSchedule.hidden = isOffline;
+    if (blockSchedule) {
+      blockSchedule.hidden = isOffline;
+      blockSchedule.disabled = isOffline || enrollmentSelect.value === "open";
+    }
     if (blockInPerson) blockInPerson.hidden = t !== "IN_PERSON";
     if (blockOnline) blockOnline.hidden = t !== "ONLINE";
     if (locationInput) locationInput.required = t === "IN_PERSON";
-    if (startView) startView.required = !isOffline;
-    if (endView) endView.required = !isOffline;
-    if (startTime) startTime.required = !isOffline;
-    if (endTime) endTime.required = !isOffline;
     if (isOffline && sessionRows && !sessionRows.children.length) addSessionMediaRow();
   }
   function initWorkshopMap(){
@@ -520,8 +486,10 @@ ob_start();
   if (addSessionRowBtn) addSessionRowBtn.addEventListener("click", addSessionMediaRow);
   if (typeSelect) { typeSelect.addEventListener("change", syncTypeBlocks); syncTypeBlocks(); }
 
+  enrollmentSelect.addEventListener("change", syncTypeBlocks);
+
   jalaliDatepicker.startWatch({
-    selector: ".workshop-date-view", time: false, hideAfterChange: true,
+    selector: ".workshop-date-view:not(:disabled)", time: false, hideAfterChange: true,
     showTodayBtn: true, showEmptyBtn: true, autoReadOnlyInput: true, zIndex: 100000, container: "body"
   });
   [
@@ -539,7 +507,7 @@ ob_start();
   if (form) {
     form.addEventListener("submit", function(e){
       var t = typeSelect ? typeSelect.value : "";
-      if (t !== "OFFLINE") {
+      if (t !== "OFFLINE" && enrollmentSelect.value === "closed") {
         syncJalali("workshop-start-date-view", "workshop-start-date");
         syncJalali("workshop-end-date-view", "workshop-end-date");
         var sd = document.getElementById("workshop-start-date");
@@ -547,7 +515,7 @@ ob_start();
         if (!sd || !sd.value || !ed || !ed.value) {
           e.preventDefault(); alert("تاریخ شروع و پایان را انتخاب کنید."); return;
         }
-      } else {
+      } else if (t === "OFFLINE") {
         syncJalali("extra-session-date-view", "extra-session-date");
       }
       if (t === "IN_PERSON") {

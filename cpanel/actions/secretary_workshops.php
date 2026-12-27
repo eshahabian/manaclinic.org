@@ -73,7 +73,7 @@ if ($action === 'create') {
             $data['group_url'],
             $data['service_page'],
             1,
-            1,
+            (int) $data['enrollment_open'],
             'PUBLISHED',
         ]);
 
@@ -109,14 +109,16 @@ if ($action === 'create') {
         null,
         (string) $doctor['name']
     );
-    workshop_notify_patients(
-        $pdo,
-        $id,
-        $data['title'],
-        $data['type'],
-        $data['starts_at'],
-        (string) ($user['id'] ?? '')
-    );
+    if ($data['enrollment_open']) {
+        workshop_notify_patients(
+            $pdo,
+            $id,
+            $data['title'],
+            $data['type'],
+            $data['starts_at'],
+            (string) ($user['id'] ?? '')
+        );
+    }
     notify_doctor_profile(
         $pdo,
         (string) $doctor['id'],
@@ -144,7 +146,7 @@ if ($action === 'update') {
         flash_set('error', 'کارگاه یافت نشد.');
         redirect($workshopBase);
     }
-    $existing = $pdo->prepare('SELECT id, status FROM workshops WHERE id=? LIMIT 1');
+    $existing = $pdo->prepare('SELECT id, status, type, starts_at, ends_at, enrollment_open, session_interval FROM workshops WHERE id=? LIMIT 1');
     $existing->execute([$id]);
     $row = $existing->fetch();
     if (!$row) {
@@ -157,7 +159,7 @@ if ($action === 'update') {
     }
 
     try {
-        $data = workshop_save_fields_from_post();
+        $data = workshop_save_fields_from_post($row);
         $doctor = secretary_resolve_doctor_id($pdo, post('doctor_id'));
     } catch (RuntimeException $e) {
         flash_set('error', $e->getMessage());
@@ -169,7 +171,7 @@ if ($action === 'update') {
         $pdo->prepare('
           UPDATE workshops SET
             doctor_id=?, title=?, type=?, session_interval=?, starts_at=?, ends_at=?, items_to_bring=?, notes=?, description=?,
-            price=?, capacity=?, location=?, location_lat=?, location_lng=?, meeting_url=?, content_url=?, group_url=?, service_page=?
+            price=?, capacity=?, location=?, location_lat=?, location_lng=?, meeting_url=?, content_url=?, group_url=?, service_page=?, enrollment_open=?
           WHERE id=?
         ')->execute([
             $doctor['id'],
@@ -190,6 +192,7 @@ if ($action === 'update') {
             $data['content_url'],
             $data['group_url'],
             $data['service_page'],
+            (int) $data['enrollment_open'],
             $id,
         ]);
         workshop_save_sessions_and_media($pdo, $id, $data, null);
@@ -304,7 +307,7 @@ if ($action === 'toggle') {
     }
     flash_set('success', $pub ? 'کارگاه منتشر شد.' : 'انتشار لغو شد.');
 } elseif ($action === 'toggle_enrollment') {
-    $row = $pdo->prepare('SELECT enrollment_open, closed_at, status FROM workshops WHERE id=?');
+    $row = $pdo->prepare('SELECT enrollment_open, closed_at, status, type, starts_at, ends_at FROM workshops WHERE id=?');
     $row->execute([$id]);
     $workshopRow = $row->fetch() ?: [];
     if (workshop_is_closed($workshopRow) || (string) ($workshopRow['status'] ?? '') === 'COMPLETED') {
@@ -312,6 +315,10 @@ if ($action === 'toggle') {
         redirect($workshopBase);
     }
     $open = !((int) ($workshopRow['enrollment_open'] ?? 0));
+    if (!$open && !workshop_is_offline((string) $workshopRow['type']) && !workshop_has_schedule($workshopRow)) {
+        flash_set('error', 'برای اتمام ثبت‌نام، وضعیت و زمان شروع و پایان را در فرم ویرایش ذخیره کنید.');
+        redirect($workshopBase . '?edit=' . rawurlencode($id));
+    }
     $pdo->prepare('UPDATE workshops SET enrollment_open=?, updated_by_user_id=? WHERE id=?')->execute([$open ? 1 : 0, $user['id'], $id]);
     staff_log_action($pdo, (string) $user['id'], $open ? 'workshop_enroll_open' : 'workshop_enroll_close', 'workshop', $id);
     flash_set('success', $open ? 'ثبت‌نام باز شد.' : 'ثبت‌نام بسته شد.');

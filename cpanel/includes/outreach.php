@@ -318,6 +318,9 @@ function outreach_queue_workshop(PDO $pdo, string $title, string $startsAt): int
     if (!sms_notify_kind_enabled($pdo, 'workshop')) {
         return 0;
     }
+    if (defined('WORKSHOP_UNSCHEDULED_DATETIME') && $startsAt === WORKSHOP_UNSCHEDULED_DATETIME) {
+        return outreach_queue_message($pdo, 'مانا کلینیک: ثبت‌نام کارگاه «' . trim($title) . '» آغاز شد.', 'workshop');
+    }
     $when = function_exists('format_fa_datetime') ? format_fa_datetime($startsAt) : $startsAt;
     $body = sms_template_render($pdo,'workshop_announcement',['workshop'=>trim($title),'datetime'=>$when]);
 

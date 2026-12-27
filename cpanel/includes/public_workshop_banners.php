@@ -41,7 +41,7 @@ $mbsrPoster = url('/assets/img/workshops/mbsr-51-banner-v4.webp');
               $phase = workshop_promo_phase($promo);
               $when = workshop_is_offline((string) ($promo['type'] ?? ''))
                   ? 'دوره آفلاین'
-                  : (format_workshop_datetime_fa((string) ($promo['starts_at'] ?? '')) . ' تا ' . format_workshop_datetime_fa((string) ($promo['ends_at'] ?? '')));
+                  : workshop_schedule_label($promo);
               $presenterNames=workshop_presenter_names($pdo,(string)$promo['id']);
               $presenterLabel=$presenterNames?'اجراکنندگان: '.implode('، ',$presenterNames):(string)($promo['doctor_name']??'');
               $meta = trim(workshop_type_label((string) ($promo['type'] ?? '')) . ' · ' . $presenterLabel . ' · ' . $when);

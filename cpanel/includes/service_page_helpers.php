@@ -230,13 +230,7 @@ function service_workshop_when_label(array $workshop): string
         return 'دوره آفلاین — دسترسی پس از ثبت‌نام';
     }
 
-    $start = (string) ($workshop['starts_at'] ?? '');
-    $end = (string) ($workshop['ends_at'] ?? '');
-    if ($start === '' || $end === '') {
-        return 'زمان به‌زودی اعلام می‌شود';
-    }
-
-    return format_workshop_datetime_fa($start) . ' تا ' . format_workshop_datetime_fa($end);
+    return workshop_schedule_label($workshop);
 }
 
 function service_upcoming_banners(PDO $pdo, string $serviceKey): array
@@ -296,7 +290,7 @@ function service_upcoming_banners_html(PDO $pdo, string $serviceKey): string
               $phase = workshop_promo_phase($promo);
               $when = workshop_is_offline((string) ($promo['type'] ?? ''))
                   ? 'دوره آفلاین'
-                  : (format_workshop_datetime_fa((string) ($promo['starts_at'] ?? '')) . ' تا ' . format_workshop_datetime_fa((string) ($promo['ends_at'] ?? '')));
+                  : workshop_schedule_label($promo);
               $meta = trim(workshop_type_label((string) ($promo['type'] ?? '')) . ' · ' . (string) ($promo['doctor_name'] ?? '') . ' · ' . $when);
               $canApply = workshop_can_enroll($promo) && $phase !== 'done' && (string) ($promo['status'] ?? '') === 'PUBLISHED';
               $bannerSrc = workshop_promo_image_src($promo);

@@ -61,7 +61,7 @@ function workshop_overview_payload(array $workshop, ?array $enrollment, array $s
         'offline' => ($workshop['type'] ?? '') === 'OFFLINE',
         'when' => ($workshop['type'] ?? '') === 'OFFLINE'
             ? 'دوره آفلاین — بدون زمان‌بندی حضوری'
-            : (format_workshop_datetime_fa((string) ($workshop['starts_at'] ?? '')) . ' تا ' . format_workshop_datetime_fa((string) ($workshop['ends_at'] ?? ''))),
+            : workshop_schedule_label($workshop),
         'items' => (string) ($workshop['items_to_bring'] ?? ''),
         'description' => (string) ($workshop['description'] ?? ''),
         'location' => (string) ($workshop['location'] ?? ''),

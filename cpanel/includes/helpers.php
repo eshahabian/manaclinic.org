@@ -279,6 +279,9 @@ function format_fa_day_long(string $datetime): string
 /** تاریخ و ساعت کارگاه با تقویم شمسی */
 function format_workshop_datetime_fa(string $datetime): string
 {
+    if (defined('WORKSHOP_UNSCHEDULED_DATETIME') && $datetime === WORKSHOP_UNSCHEDULED_DATETIME) {
+        return 'زمان برگزاری هنوز تعیین نشده است';
+    }
     $ts = strtotime($datetime);
     if (!$ts) {
         return $datetime;

@@ -52,7 +52,7 @@ $emptyAvailable = $emptyAvailable ?? 'کارگاه فعالی برای ثبت‌
               <?php if ($w['type'] === 'OFFLINE'): ?>
                 <span class="muted">دوره آفلاین — دسترسی به ویدیوها پس از ثبت‌نام</span>
               <?php else: ?>
-                <?= e(format_workshop_datetime_fa((string) $w['starts_at'])) ?> — <?= e(format_workshop_datetime_fa((string) $w['ends_at'])) ?>
+                <?= e(workshop_schedule_label($w)) ?>
               <?php endif; ?>
             </div>
             <div class="muted" style="font-size:.85rem;margin-top:.25rem"><?= e(format_price((int) $w['price'])) ?></div>

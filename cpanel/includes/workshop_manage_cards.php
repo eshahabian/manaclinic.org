@@ -54,7 +54,7 @@ $doctorPathBoardById = $doctorPathBoardById ?? [];
               <?php if ($workshop['type'] === 'OFFLINE'): ?>
                 دوره آفلاین
               <?php else: ?>
-                <?= e(format_workshop_datetime_fa($workshop['starts_at'])) ?> — <?= e(format_workshop_datetime_fa($workshop['ends_at'])) ?>
+                <?= e(workshop_schedule_label($workshop)) ?>
               <?php endif; ?>
             </div>
             <div class="muted" style="font-size:.85rem;margin-top:.25rem">

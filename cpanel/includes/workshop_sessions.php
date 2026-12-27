@@ -85,6 +85,9 @@ function workshop_sessions_extra_dates_from_post(): array
 
 function workshop_sessions_sync(PDO $pdo, string $workshopId, string $type, string $startsAt, string $endsAt, array $extraDates = [], string $interval = 'WEEKLY'): array
 {
+    if (!workshop_is_offline($type) && !workshop_has_schedule(['starts_at' => $startsAt, 'ends_at' => $endsAt])) {
+        return workshop_sessions_list($pdo, $workshopId);
+    }
     ensure_workshop_sessions_schema($pdo);
     $dates = [];
     if (workshop_is_offline($type)) {

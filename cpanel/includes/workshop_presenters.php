@@ -72,6 +72,9 @@ function workshop_presenters_notify(PDO $pdo, string $workshopId): array
         $result['errors'][] = 'کارگاه پیدا نشد.';
         return $result;
     }
+    if (!workshop_is_offline((string) $workshop['type']) && !workshop_has_schedule($workshop)) {
+        return $result;
+    }
     $q = $pdo->prepare("
       SELECT dp.id, u.name, u.phone FROM workshop_presenters wp
       JOIN doctor_profiles dp ON dp.id=wp.doctor_id
