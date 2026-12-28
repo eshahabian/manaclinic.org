@@ -418,6 +418,14 @@ if (function_exists('secretary_room_picker_script')) {
 .appt-reserve-fact[data-edit="date"] .appt-reserve-control .input{min-width:8.5rem;cursor:pointer}
 .appt-reserve-fact[data-edit="time"]{min-height:3.15rem}
 .appt-reserve-fact[data-edit="time"] .appt-reserve-control .input{min-width:4.1rem;width:4.4rem;flex:0 0 4.4rem}
+.appt-reserve-choice{position:relative;display:grid;min-width:0}
+.appt-reserve-choice select.input,.appt-reserve-choice span{grid-area:1/1}
+.appt-reserve-choice select.input{opacity:0;z-index:1;cursor:pointer}
+.appt-reserve-choice span{display:flex;align-items:center;justify-content:space-between;gap:.45rem;border:1px solid var(--line);border-radius:.65rem;background:var(--surface);color:var(--fg);padding:.35rem .5rem;font-size:.9rem;white-space:nowrap}
+.appt-reserve-choice span::after{content:"⌄"}
+.appt-reserve-choice:focus-within{outline:2px solid currentColor;border-radius:.65rem}
+.appt-card--reserve.is-editing .appt-reserve-fact:is([data-edit="room"],[data-edit="time"]) .appt-reserve-value{display:none}
+.appt-card--reserve.is-editing .appt-reserve-fact:is([data-edit="room"],[data-edit="time"]) .appt-reserve-control{display:flex}
 .appt-card--reserve.is-editing .appt-reserve-fact{cursor:pointer}
 .appt-reserve-fact.is-open .appt-reserve-value{display:none}
 .appt-reserve-fact.is-open .appt-reserve-control{display:flex}
@@ -468,6 +476,22 @@ if (function_exists('secretary_room_picker_script')) {
       form.requestSubmit();
     });
     card.querySelectorAll('.appt-reserve-fact[data-edit]').forEach(function (fact) {
+      if (fact.matches('[data-edit="room"],[data-edit="time"]')) {
+        fact.querySelectorAll('select').forEach(function (select) {
+          var box = document.createElement('div');
+          var label = document.createElement('span');
+          box.className = 'appt-reserve-choice';
+          label.setAttribute('aria-hidden', 'true');
+          select.before(box);
+          box.append(select, label);
+          function syncChoice() {
+            label.textContent = select.selectedOptions[0]?.textContent || '';
+          }
+          select.addEventListener('input', syncChoice);
+          select.addEventListener('change', syncChoice);
+          syncChoice();
+        });
+      }
       fact.addEventListener('click', function (event) {
         if (!card.classList.contains('is-editing')) return;
         if (event.target.closest('.appt-reserve-control')) return;
