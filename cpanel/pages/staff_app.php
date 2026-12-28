@@ -158,6 +158,7 @@ if ($path === '/app/push/subscribe' && $method === 'POST') {
 }
 
 if ($path === '/app/presence') {
+    session_write_close();
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     try {
@@ -188,6 +189,7 @@ if (preg_match('#^/app/chat/([a-f0-9]{24})/receipts$#', $path, $m)) {
         echo json_encode(['ok' => false], JSON_UNESCAPED_UNICODE);
         exit;
     }
+    session_write_close();
     try {
         $watchRoom = staff_app_ready($pdo) ? staff_app_room_for_viewer($pdo, $m[1], $userId) : null;
         if (!$watchRoom && staff_app_is_eshahabian($user)) {
@@ -226,6 +228,7 @@ if (preg_match('#^/app/file/([a-f0-9]{24})$#', $path, $m)) {
         http_response_code(405);
         exit;
     }
+    session_write_close();
     try {
         staff_app_output_file($pdo, $user, $m[1]);
     } catch (Throwable $e) {

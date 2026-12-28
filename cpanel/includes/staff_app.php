@@ -211,6 +211,20 @@ function staff_app_ensure_schema(PDO $pdo): void
     if ($ready) {
         return;
     }
+    require_once __DIR__ . '/schema_boot.php';
+    // Bump this version when the staff chat tables or archive bootstrap change.
+    $version = '1';
+    try {
+        $stored = $pdo->query("SELECT v FROM app_meta WHERE k='staff_app_schema_version'")->fetchColumn();
+        if ($stored === $version) {
+            $ready = true;
+            return;
+        }
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') {
+            throw $e;
+        }
+    }
     $pdo->exec("
       CREATE TABLE IF NOT EXISTS staff_app_rooms (
         id VARCHAR(32) PRIMARY KEY,
@@ -318,6 +332,9 @@ function staff_app_ensure_schema(PDO $pdo): void
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
     staff_app_archive_ensure($pdo);
+    clinic_schema_boot_ensure_meta($pdo);
+    $pdo->prepare("INSERT INTO app_meta (k, v) VALUES ('staff_app_schema_version', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)")
+        ->execute([$version]);
     $ready = true;
 }
 
@@ -652,7 +669,15 @@ function staff_app_unread_count(PDO $pdo, string $userId): int
         return 0;
     }
     try {
-        staff_app_ensure_general($pdo);
+        $membership = $pdo->prepare("
+          SELECT 1 FROM staff_app_rooms r
+          JOIN staff_app_members m ON m.room_id = r.id
+          WHERE r.is_general = 1 AND m.user_id = ? LIMIT 1
+        ");
+        $membership->execute([$userId]);
+        if (!$membership->fetchColumn()) {
+            staff_app_ensure_general($pdo);
+        }
         $stmt = $pdo->prepare("
           SELECT COUNT(*)
           FROM staff_app_messages m
@@ -2250,8 +2275,11 @@ function staff_app_client_script(): string
     window.location.href = link.href;
   }, { capture: true, passive: false });
 
+  var presencePending = false;
   function pullPresence() {
-    if (!presenceUrl) return;
+    if (!presenceUrl || presencePending) return;
+    if (document.hidden && (window.sappPushReady || typeof Notification === "undefined" || Notification.permission !== "granted")) return;
+    presencePending = true;
     fetch(presenceUrl + "?t=" + Date.now(), { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (data) {
@@ -2261,7 +2289,8 @@ function staff_app_client_script(): string
         watchUnread(data.unread);
         publishUser();
       })
-      .catch(function () {});
+      .catch(function () {})
+      .finally(function () { presencePending = false; });
   }
 
   function enablePush() {
@@ -2417,7 +2446,7 @@ function staff_app_render(string $active, string $title, string $description, st
         'hours' => 'hours',
         'petty' => 'petty',
         'complaints' => 'complaints',
-        default => 'home',
+        default => '',
     };
     $vapidKey = '';
     if (!$locked && $user && $pdo instanceof PDO) {
@@ -2480,7 +2509,7 @@ function staff_app_render(string $active, string $title, string $description, st
     .sapp-consult-badge-inline{position:static;margin-inline-start:.45rem;vertical-align:.08rem;pointer-events:auto}
     .sapp-nav{position:fixed;right:0;left:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;padding:0;background:transparent;border:0;overflow:visible}
     .sapp-nav a,.sapp-nav .is-locked{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:.62rem 0 calc(.42rem + env(safe-area-inset-bottom));background:#fff;box-shadow:inset 0 1px 0 #e6eeea;text-align:center}
-    .sapp-nav a{text-decoration:none;color:#8aa099;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700}
+    .sapp-nav a{text-decoration:none;color:#8aa099;font-size:clamp(.68rem,2.8vw,.78rem);font-weight:700;-webkit-tap-highlight-color:transparent}
     .sapp-nav a.is-active{z-index:1;color:#159688;padding-top:calc(.62rem + 33px);background:#fff;box-shadow:none}
     .sapp-nav a.is-active::before{content:"";position:absolute;z-index:1;left:50%;top:-4px;width:86px;height:86px;border-radius:50%;background:#f3f6f4;transform:translate(-50%,-50%);pointer-events:none}
     .sapp-nav.has-feedback{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -2725,7 +2754,7 @@ function staff_app_render(string $active, string $title, string $description, st
   <?php if (!$locked): ?>
     <?php $showFeedback = $user && staff_app_home_tile_allowed($user, '/app/complaints'); ?>
     <nav class="sapp-nav<?= $showFeedback ? ' has-feedback' : '' ?>" aria-label="بخش‌های برنامه">
-      <a class="<?= $navKey === 'home' ? 'is-active' : '' ?>" href="<?= e(url('/app')) ?>">
+      <a href="<?= e(url('/app')) ?>"<?= $path === '/app' ? ' aria-current="page"' : '' ?>>
         <span class="sapp-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg></span>
         خانه
       </a>

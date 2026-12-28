@@ -559,6 +559,31 @@ function sms_job_still_valid(PDO $pdo, array $job): bool
             && sms_iran_mobile((string) $candidate['phone']) === $job['phone']
             && !isset(workshop_announcement_member_phones($pdo, $workshopId)[$job['phone']]);
     }
+    if ($context['entity'] === 'staff_daily_task') {
+        $stmt = $pdo->prepare("
+          SELECT u.phone FROM users u
+          WHERE u.id = ? AND LOWER(u.username) = 'eshahabian' AND COALESCE(u.is_disabled,0) = 0
+            AND EXISTS (
+              SELECT 1 FROM staff_app_emad_tasks t
+              WHERE t.assignee_user_id = u.id AND t.task_date = ?
+            )
+        ");
+        $stmt->execute([(string) ($context['user_id'] ?? ''), (string) ($context['task_date'] ?? '')]);
+        return sms_iran_mobile((string) $stmt->fetchColumn()) === $job['phone'];
+    }
+    if ($context['entity'] === 'staff_daily_task_comment') {
+        $stmt = $pdo->prepare("
+          SELECT sender.phone
+          FROM staff_app_task_comments c
+          JOIN staff_app_emad_tasks t ON t.id = c.task_id AND t.assignee_user_id = c.author_user_id
+          JOIN users author ON author.id = c.author_user_id
+          JOIN users sender ON sender.id = t.created_by
+          WHERE c.id = ? AND sender.id = ? AND LOWER(author.username) = 'eshahabian'
+            AND sender.id <> author.id AND COALESCE(sender.is_disabled,0)=0 AND COALESCE(author.is_disabled,0)=0
+        ");
+        $stmt->execute([(string) ($context['id'] ?? ''), (string) ($context['user_id'] ?? '')]);
+        return sms_iran_mobile((string) $stmt->fetchColumn()) === $job['phone'];
+    }
     if ($context['entity'] === 'appointment_card_pilot') {
         $stmt = $pdo->prepare("
           SELECT u.phone FROM appointments a

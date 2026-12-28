@@ -1620,9 +1620,11 @@ function staff_app_emad_task_progress(PDO $pdo, string $ymd, string $assigneeId 
     ];
 }
 
-function staff_app_emad_task_create(PDO $pdo, string $ymd, string $body, string $createdBy, string $assigneeId): string
+/** @return array{id:string,sms_unavailable:bool} */
+function staff_app_emad_task_create(PDO $pdo, string $ymd, string $body, string $createdBy, array $assignee): array
 {
     ensure_staff_app_emad_tasks_schema($pdo);
+    $assigneeId = (string) ($assignee['id'] ?? '');
     if ($createdBy === '' || strlen($createdBy) > 32 || !preg_match('/^[a-zA-Z0-9_-]+$/', $createdBy)) {
         throw new RuntimeException('فرستنده مشخص نیست.');
     }
@@ -1630,11 +1632,50 @@ function staff_app_emad_task_create(PDO $pdo, string $ymd, string $body, string 
         throw new RuntimeException('گیرنده کار مشخص نیست.');
     }
     $text = staff_app_emad_task_normalize_body($body);
-    $id = cuid();
-    $pdo->prepare('INSERT INTO staff_app_emad_tasks (id, task_date, body, created_by, assignee_user_id, created_at, done, done_at) VALUES (?,?,?,?,?,?,0,NULL)')
-        ->execute([$id, $ymd, $text, $createdBy, $assigneeId, date('Y-m-d H:i:s')]);
+    $notify = staff_app_emad_tasks_is_owner($assignee);
+    $phone = null;
+    if ($notify) {
+        require_once __DIR__ . '/outreach.php';
+        $recipient = $pdo->prepare("SELECT phone FROM users WHERE id=? AND LOWER(username)='eshahabian' AND COALESCE(is_disabled,0)=0");
+        $recipient->execute([$assigneeId]);
+        $phone = sms_iran_mobile((string) $recipient->fetchColumn());
+        if ($phone !== null) {
+            // MySQL schema setup can implicitly commit, so do it before the transaction.
+            ensure_outreach_schema($pdo);
+        }
+    }
 
-    return $id;
+    $id = cuid();
+    $insert = $pdo->prepare('INSERT INTO staff_app_emad_tasks (id, task_date, body, created_by, assignee_user_id, created_at, done, done_at) VALUES (?,?,?,?,?,?,0,NULL)');
+    $values = [$id, $ymd, $text, $createdBy, $assigneeId, date('Y-m-d H:i:s')];
+    if ($phone === null) {
+        $insert->execute($values);
+        return ['id' => $id, 'sms_unavailable' => $notify];
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $insert->execute($values);
+        // The outbox's unique dedup key handles concurrent assignments for the same date.
+        sms_queue_extended(
+            $pdo,
+            $phone,
+            'مانا کلینیک: عماد عزیز، در تاریخ ' . to_jalali_label($ymd) . ' یک کار داری.',
+            'staff_daily_task',
+            'staff-daily-task:' . $assigneeId . ':' . $ymd,
+            null,
+            null,
+            ['entity' => 'staff_daily_task', 'user_id' => $assigneeId, 'task_date' => $ymd]
+        );
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    return ['id' => $id, 'sms_unavailable' => false];
 }
 
 /** @return array{done_at:?string,was_done:bool,body:string,created_by:string,assignee_user_id:string} */
@@ -1708,6 +1749,121 @@ function staff_peer_task_notify_completed(PDO $pdo, array $actor, array $task, s
     }
 }
 
+function ensure_staff_app_task_comments_schema(PDO $pdo): void
+{
+    static $ready = false;
+    if ($ready) {
+        return;
+    }
+    $pdo->exec("
+      CREATE TABLE IF NOT EXISTS staff_app_task_comments (
+        id VARCHAR(32) PRIMARY KEY,
+        task_id VARCHAR(32) NOT NULL,
+        author_user_id VARCHAR(32) NOT NULL,
+        body VARCHAR(500) NOT NULL,
+        created_at DATETIME NOT NULL,
+        INDEX idx_staff_task_comments (task_id, created_at, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+    $ready = true;
+}
+
+/** @return 'duplicate'|'no_phone'|'queued' */
+function staff_app_task_add_comment(PDO $pdo, array $user, string $taskId, string $ymd, string $commentId, string $body): string
+{
+    if (!staff_app_emad_tasks_is_owner($user) || !preg_match('/^[a-f0-9]{24}$/D', $taskId)) {
+        throw new RuntimeException('امکان ثبت نظر برای این کار وجود ندارد.');
+    }
+    if (!preg_match('/^[a-f0-9]{24}$/D', $commentId)) {
+        throw new RuntimeException('فرم نظر معتبر نیست. صفحه را دوباره باز کنید.');
+    }
+    $body = trim($body);
+    if ($body === '' || !mb_check_encoding($body, 'UTF-8') || mb_strlen($body) > 500) {
+        throw new RuntimeException('نظر باید بین ۱ تا ۵۰۰ نویسه باشد.');
+    }
+
+    ensure_staff_app_emad_tasks_schema($pdo);
+    $authorId = (string) ($user['id'] ?? '');
+    $stmt = $pdo->prepare("
+      SELECT t.created_by, sender.phone
+      FROM staff_app_emad_tasks t
+      JOIN users author ON author.id = t.assignee_user_id
+      LEFT JOIN users sender ON sender.id = t.created_by AND COALESCE(sender.is_disabled,0)=0
+      WHERE t.id = ? AND t.task_date = ? AND t.assignee_user_id = ?
+        AND LOWER(author.username) = 'eshahabian' AND COALESCE(author.is_disabled,0)=0
+        AND t.created_by <> t.assignee_user_id AND t.created_by <> ''
+    ");
+    $stmt->execute([$taskId, $ymd, $authorId]);
+    $task = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$task) {
+        throw new RuntimeException('امکان ثبت نظر برای این کار وجود ندارد.');
+    }
+
+    require_once __DIR__ . '/outreach.php';
+    ensure_staff_app_task_comments_schema($pdo);
+    $phone = sms_iran_mobile((string) ($task['phone'] ?? ''));
+    if ($phone !== null) {
+        ensure_outreach_schema($pdo);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        // The form ID stays the same when the same submission is retried.
+        $insert = $pdo->prepare('INSERT IGNORE INTO staff_app_task_comments (id, task_id, author_user_id, body, created_at) VALUES (?,?,?,?,?)');
+        $insert->execute([$commentId, $taskId, $authorId, $body, date('Y-m-d H:i:s')]);
+        $saved = $insert->rowCount() > 0;
+        if ($saved && $phone !== null) {
+            sms_queue_extended(
+                $pdo,
+                $phone,
+                'مانا کلینیک: عماد شهابیان برای کار ' . to_jalali_label($ymd) . ' نظر گذاشت.',
+                'staff_daily_task_comment',
+                'staff-daily-task-comment:' . $commentId,
+                null,
+                null,
+                ['entity' => 'staff_daily_task_comment', 'id' => $commentId, 'user_id' => $task['created_by']]
+            );
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    if (!$saved) {
+        return 'duplicate';
+    }
+    return $phone === null ? 'no_phone' : 'queued';
+}
+
+/** @return array<string,list<array{body:string,created_at:string}>> */
+function staff_app_task_comments_for_day(PDO $pdo, string $ymd, string $assigneeId, string $viewerId): array
+{
+    try {
+        $stmt = $pdo->prepare('
+          SELECT c.task_id, c.body, c.created_at
+          FROM staff_app_task_comments c
+          JOIN staff_app_emad_tasks t ON t.id = c.task_id AND t.assignee_user_id = c.author_user_id
+          WHERE t.task_date = ? AND t.assignee_user_id = ? AND (t.assignee_user_id = ? OR t.created_by = ?)
+          ORDER BY c.created_at, c.id
+        ');
+        $stmt->execute([$ymd, $assigneeId, $viewerId, $viewerId]);
+    } catch (PDOException $e) {
+        // The comments table is created on the first write.
+        if ($e->getCode() === '42S02') {
+            return [];
+        }
+        throw $e;
+    }
+    $comments = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $comment) {
+        $comments[$comment['task_id']][] = ['body' => $comment['body'], 'created_at' => $comment['created_at']];
+    }
+    return $comments;
+}
+
 function staff_app_emad_task_save_response(PDO $pdo, string $ymd, string $assigneeId, string $mark, ?string $doneAt): void
 {
     $progress = staff_app_emad_task_progress($pdo, $ymd, $assigneeId);
@@ -1752,6 +1908,22 @@ function staff_app_emad_tasks_handle_post(PDO $pdo, array $user): void
         $fail('به این فهرست دسترسی ندارید.', 403);
     }
     try {
+        if (post('action') === 'comment') {
+            $result = staff_app_task_add_comment(
+                $pdo,
+                $user,
+                (string) post('task_key'),
+                $ymd,
+                (string) post('comment_id'),
+                (string) post('comment')
+            );
+            flash_set('success', match ($result) {
+                'no_phone' => 'نظر ثبت شد. شمارهٔ فعال فرستنده در دسترس نبود و پیامک در صف قرار نگرفت.',
+                'duplicate' => 'این نظر قبلاً ثبت شده است.',
+                default => 'نظر ثبت شد و پیامک فرستنده در صف قرار گرفت.',
+            });
+            redirect($back);
+        }
         if (post('action') === 'create') {
             if (!staff_app_emad_tasks_can_assign($user)) {
                 $fail('فقط eshahabian، دکتر عطیه گارسچی و دکتر شیوا گرانمایه‌پور می‌توانند برای خودشان و برای هم کار بفرستند.', 403);
@@ -1760,8 +1932,10 @@ function staff_app_emad_tasks_handle_post(PDO $pdo, array $user): void
             if ($assignee === null) {
                 $fail('گیرنده کار باید یکی از این سه نفر باشد.');
             }
-            staff_app_emad_task_create($pdo, $ymd, staff_task_posted_body_raw(), $userId, $postedAssignee);
-            flash_set('success', 'کار فرستاده شد.');
+            $created = staff_app_emad_task_create($pdo, $ymd, staff_task_posted_body_raw(), $userId, $assignee);
+            flash_set('success', $created['sms_unavailable']
+                ? 'کار فرستاده شد. شماره موبایل معتبر برای عماد ثبت نشده و پیامک در صف قرار نگرفت.'
+                : 'کار فرستاده شد.');
             redirect($back);
         }
         $mark = secretary_daily_task_posted_mark();
@@ -1784,6 +1958,9 @@ function staff_app_emad_tasks_handle_post(PDO $pdo, array $user): void
             staff_app_emad_task_save_response($pdo, $ymd, (string) ($saved['assignee_user_id'] ?? ''), $mark, $saved['done_at']);
         }
         redirect($back);
+    } catch (PDOException $e) {
+        error_log('staff app daily tasks database error: ' . $e->getCode());
+        $fail('ذخیره انجام نشد.');
     } catch (RuntimeException $e) {
         $fail($e->getMessage());
     } catch (Throwable $e) {
@@ -1817,6 +1994,19 @@ function staff_app_emad_tasks_panel_html(
     }
     $required = count($rows);
     $live = $canTick && $postUrl !== '' && $required > 0;
+    $viewer = secretary_daily_tasks_identity();
+    $viewerId = (string) ($viewer['id'] ?? '');
+    $assignee = $assigneeId !== '' ? staff_peer_task_by_id($pdo, $assigneeId) : null;
+    $comments = [];
+    $canComment = false;
+    if ($required > 0 && $viewerId !== '' && $assignee !== null && staff_app_emad_tasks_is_owner($assignee)) {
+        try {
+            $comments = staff_app_task_comments_for_day($pdo, $ymd, $assigneeId, $viewerId);
+            $canComment = $live && $viewerId === $assigneeId;
+        } catch (Throwable $e) {
+            error_log('staff app daily task comments: ' . $e->getCode());
+        }
+    }
     $summary = to_fa_digits((string) $done) . ' از ' . to_fa_digits((string) $required) . ' کار انجام شده';
     ob_start();
     ?>
@@ -1838,6 +2028,12 @@ function staff_app_emad_tasks_panel_html(
       .rx-sheet.is-locked .rx-task{cursor:default}
       .rx-error{margin:0 0 .7rem;color:#b42318;font-size:.9rem}
       .rx-error[hidden]{display:none}
+      .rx-comments,.rx-comment-form{margin:.65rem 34px 0 0}
+      .rx-comment{padding:.55rem .65rem;margin:.35rem 0;background:#f3f6f4;border-radius:.65rem}
+      .rx-comment p{margin:.25rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+      .rx-comment-form summary{cursor:pointer;color:#166856;font-weight:700}
+      .rx-comment-form form{display:grid;gap:.45rem;margin-top:.45rem}
+      .rx-comment-form .btn{justify-self:start}
     </style>
     <?php if ($canCreate): ?>
       <?php secretary_task_lines_register_script(); ?>
@@ -1883,13 +2079,42 @@ function staff_app_emad_tasks_panel_html(
               $timeLabel = ($checked && $doneAt !== '') ? format_fa_time($doneAt) : '';
               $creator = trim((string) ($row['creator_name'] ?? ''));
             ?>
-            <article class="rx-item<?= $checked ? ' is-done' : '' ?>" data-rx-item data-rx-key="<?= e($taskId) ?>" data-rx-date="<?= e($ymd) ?>">
+            <article id="peer-task-<?= e($taskId) ?>" class="rx-item<?= $checked ? ' is-done' : '' ?>" data-rx-item data-rx-key="<?= e($taskId) ?>" data-rx-date="<?= e($ymd) ?>">
               <label class="rx-task">
                 <input type="checkbox" data-rx-done data-rx-was="<?= $checked ? '1' : '0' ?>"<?= $checked ? ' checked' : '' ?><?= $live ? '' : ' disabled' ?>>
                 <span class="rx-title"><?= e((string) ($row['body'] ?? '')) ?></span>
               </label>
               <?php if ($creator !== ''): ?><small class="rx-note"><?= e('از طرف ' . $creator) ?></small><?php endif; ?>
               <small class="rx-time" data-rx-time><?= e($timeLabel) ?></small>
+              <?php if (!empty($comments[$taskId])): ?>
+                <div class="rx-comments">
+                  <?php foreach ($comments[$taskId] as $comment): ?>
+                    <div class="rx-comment">
+                      <small><?= e('نظر عماد شهابیان · ' . format_fa_datetime($comment['created_at'])) ?></small>
+                      <p><?= e($comment['body']) ?></p>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              <?php endif; ?>
+              <?php if ($canComment && !empty($row['created_by']) && (string) $row['created_by'] !== $viewerId): ?>
+                <details class="rx-comment-form">
+                  <summary>ثبت نظر</summary>
+                  <form method="post" action="<?= e($postUrl) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="comment">
+                    <input type="hidden" name="task_key" value="<?= e($taskId) ?>">
+                    <input type="hidden" name="task_date" value="<?= e($ymd) ?>">
+                    <input type="hidden" name="assignee_id" value="<?= e($assigneeId) ?>">
+                    <input type="hidden" name="comment_id" value="<?= e(cuid()) ?>">
+                    <?php if ($returnPath !== ''): ?>
+                      <input type="hidden" name="return" value="<?= e($returnPath . '#peer-task-' . $taskId) ?>">
+                    <?php endif; ?>
+                    <label class="label" for="peer-comment-<?= e($taskId) ?>">نظر برای فرستندهٔ کار</label>
+                    <textarea class="input" id="peer-comment-<?= e($taskId) ?>" name="comment" rows="3" maxlength="500" required></textarea>
+                    <button class="btn btn-primary btn-sm" type="submit">ارسال نظر</button>
+                  </form>
+                </details>
+              <?php endif; ?>
             </article>
           <?php endforeach; ?>
         </section>
