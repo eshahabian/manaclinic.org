@@ -159,13 +159,13 @@ if (!function_exists('appointment_reservation_room_label')) {
                 <span class="muted">ساعت نوبت</span>
                 <strong class="appt-reserve-value"><?= e($timeLabel) ?></strong>
                 <div class="appt-reserve-control">
-                  <select class="input" name="hour" aria-label="ساعت">
+                  <select class="input" data-latin-digits name="hour" aria-label="ساعت">
                     <?php foreach ($hours as $hour): ?>
                       <?php $hour = (int) $hour; ?>
                       <option value="<?= $hour ?>"<?= $hour === $hourNow ? ' selected' : '' ?>><?= e(sprintf('%02d', $hour)) ?></option>
                     <?php endforeach; ?>
                   </select>
-                  <select class="input" name="minute" aria-label="دقیقه">
+                  <select class="input" data-latin-digits name="minute" aria-label="دقیقه">
                     <?php for ($minute = 0; $minute < 60; $minute += 5): ?>
                       <option value="<?= $minute ?>"<?= $minute === $minuteNow ? ' selected' : '' ?>><?= e(sprintf('%02d', $minute)) ?></option>
                     <?php endfor; ?>
@@ -186,7 +186,7 @@ if (!function_exists('appointment_reservation_room_label')) {
                 <span class="muted">شماره اتاق</span>
                 <strong class="appt-reserve-value"><?= e($roomLabel) ?></strong>
                 <div class="appt-reserve-control">
-                  <select class="input" name="room_no" aria-label="اتاق">
+                  <select class="input" data-latin-digits name="room_no" aria-label="اتاق">
                     <option value=""<?= $roomNow < 1 ? ' selected' : '' ?>>بدون اتاق</option>
                     <?php foreach ($roomChoices as $choice): ?>
                       <?php $choiceValue = (string) ($choice['value'] ?? ''); ?>
