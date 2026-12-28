@@ -2754,7 +2754,7 @@ function staff_app_render(string $active, string $title, string $description, st
   <?php if (!$locked): ?>
     <?php $showFeedback = $user && staff_app_home_tile_allowed($user, '/app/complaints'); ?>
     <nav class="sapp-nav<?= $showFeedback ? ' has-feedback' : '' ?>" aria-label="بخش‌های برنامه">
-      <a href="<?= e(url('/app')) ?>"<?= $path === '/app' ? ' aria-current="page"' : '' ?>>
+      <a href="<?= e(url('/app')) ?>"<?= $path === '/app' ? ' class="is-active" aria-current="page"' : '' ?>>
         <span class="sapp-nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg></span>
         خانه
       </a>
