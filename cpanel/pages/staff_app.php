@@ -839,6 +839,7 @@ if ($section === 'therapists') {
 
 if ($section === 'appointments') {
     require_once __DIR__ . '/../includes/appointment_session.php';
+    require_once __DIR__ . '/../includes/appointment_payment.php';
     $selectedDate = staff_app_schedule_selected_day((string) ($_GET['day'] ?? ''));
     $selectedDay = $selectedDate->format('Y-m-d');
     $prevDay = $selectedDate->modify('-1 day')->format('Y-m-d');
@@ -875,16 +876,6 @@ if ($section === 'appointments') {
         error_log('staff app appointments: ' . $e->getMessage());
         $error = 'بارگذاری وقت‌ها الان ممکن نیست.';
     }
-    $bookForm = '';
-    if (staff_app_can_book_appointments($user)) {
-        require_once __DIR__ . '/../includes/appointment_payment.php';
-        $secretaryBookEmbedded = true;
-        $secretaryBookNext = $currentAppointmentPath;
-        require __DIR__ . '/secretary/book.php';
-        $bookForm = (string) ($secretaryBookFormHtml ?? '');
-        $GLOBALS['pageHead'] = '<link rel="stylesheet" href="/assets/vendor/jalali/jalalidatepicker.min.css">';
-        $GLOBALS['pageScripts'] = (string) ($secretaryBookScripts ?? '');
-    }
     $grouped = [];
     foreach ($rows as $row) {
         if (!$clinicWide && empty($row['room_only']) && !appointment_list_visible_to_doctor($row)) {
@@ -895,14 +886,8 @@ if ($section === 'appointments') {
     }
     ob_start();
     ?>
-    <?php if ($bookForm !== ''): ?>
-      <h1>ثبت نوبت جدید</h1>
-      <?= $bookForm ?>
-      <h2 class="sapp-day">وقت‌های روز</h2>
-    <?php else: ?>
-      <h1>وقت‌ها</h1>
-      <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک بر اساس روز و درمانگر انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
-    <?php endif; ?>
+    <h1>وقت‌ها</h1>
+    <p class="muted"><?= $clinicWide ? 'وقت‌های کلینیک بر اساس روز و درمانگر انتخاب‌شده.' : 'وقت‌های خودتان در روز انتخاب‌شده.' ?></p>
     <?php if (staff_app_can_export_excel($user)): ?>
       <a class="btn btn-outline" href="<?= e(url('/app/excel-reports?type=doctor')) ?>" data-excel-report="context" aria-haspopup="dialog">خروجی اکسل نوبت‌ها</a>
     <?php endif; ?>
